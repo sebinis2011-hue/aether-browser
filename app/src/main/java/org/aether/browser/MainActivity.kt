@@ -13,6 +13,11 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 
 class MainActivity : Activity() {
+    companion object {
+        // GeckoRuntime must be initialized only once per application process.
+        private var sharedRuntime: GeckoRuntime? = null
+    }
+
     private lateinit var runtime: GeckoRuntime
     private lateinit var session: GeckoSession
     private lateinit var addressBar: EditText
@@ -20,8 +25,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        runtime = GeckoRuntime.create(this)
+        runtime = sharedRuntime ?: GeckoRuntime.create(this).also { sharedRuntime = it }
         session = GeckoSession()
+        // Required workaround documented by Mozilla for some GeckoView versions.
+        session.setContentDelegate(object : GeckoSession.ContentDelegate {})
         session.open(runtime)
 
         val root = LinearLayout(this).apply {
