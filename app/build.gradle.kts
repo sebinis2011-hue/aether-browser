@@ -27,5 +27,6 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("org.mozilla.geckoview:geckoview:152.0.20260713164047")
 }
