@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "org.aether.browser"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "org.aether.browser"
         minSdk = 26
