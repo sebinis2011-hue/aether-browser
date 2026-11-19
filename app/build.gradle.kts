@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "org.aether.browser"
-    compileSdk = 37
+    compileSdk = 36
     defaultConfig {
         applicationId = "org.aether.browser"
         minSdk = 26
@@ -21,5 +21,5 @@ android {
 }
 dependencies {
     // Nightly is pinned only for the initial integration spike; validate Stable before release.
-    implementation("org.mozilla.geckoview:geckoview-nightly:162.0.20261118215316")
+    implementation("org.mozilla.geckoview:geckoview:152.0.20260713164047")
 }
