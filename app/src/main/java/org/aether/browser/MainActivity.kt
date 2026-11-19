@@ -43,7 +43,7 @@ class MainActivity : Activity() {
         }
         addressBar = EditText(this).apply {
             hint = "Buscar o escribir dirección"
-            singleLine = true
+            setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_GO
             textSize = 15f
             layoutParams = LinearLayout.LayoutParams(0, 48, 1f)
@@ -62,7 +62,7 @@ class MainActivity : Activity() {
         toolbar.addView(goButton)
 
         browserView = GeckoView(this).apply {
-            setSession(session)
+            setSession(this@MainActivity.session)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
             )
