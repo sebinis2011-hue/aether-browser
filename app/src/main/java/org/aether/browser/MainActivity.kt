@@ -1,6 +1,7 @@
 package org.aether.browser
 
 import android.app.Activity
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
@@ -86,7 +87,11 @@ class MainActivity : Activity() {
         val target = when {
             value.startsWith("https://", true) || value.startsWith("http://", true) -> value
             value.contains('.') && !value.contains(' ') -> "https://$value"
-            else -> "https://www.google.com/search?q=${value.replace(" ", "+")}"
+            else -> Uri.parse("https://www.google.com/search")
+                .buildUpon()
+                .appendQueryParameter("q", value)
+                .build()
+                .toString()
         }
         addressBar.setText(target)
         session.loadUri(target)
