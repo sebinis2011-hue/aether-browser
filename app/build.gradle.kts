@@ -21,5 +21,5 @@ android {
 }
 dependencies {
     // Nightly is pinned only for the initial integration spike; validate Stable before release.
-    implementation("org.mozilla.geckoview:geckoview-nightly:162.0.20261110163427")
+    implementation("org.mozilla.geckoview:geckoview-nightly:162.0.20261118215316")
 }
