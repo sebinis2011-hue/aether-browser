@@ -1,6 +1,7 @@
 package org.aether.browser
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -13,7 +14,7 @@ import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     companion object {
         // GeckoRuntime must be initialized only once per application process.
         private var sharedRuntime: GeckoRuntime? = null
@@ -31,6 +32,7 @@ class MainActivity : Activity() {
         // Required workaround documented by Mozilla for some GeckoView versions.
         session.setContentDelegate(object : GeckoSession.ContentDelegate {})
         session.open(runtime)
+        registerBackNavigation()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -97,9 +99,16 @@ class MainActivity : Activity() {
         session.loadUri(target)
     }
 
-    @Deprecated("Deprecated in Android; retained for initial browser shell")
-    override fun onBackPressed() {
-        if (session.isOpen) session.goBack() else super.onBackPressed()
+    private fun registerBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (::session.isInitialized && session.isOpen) {
+                    session.goBack()
+                } else {
+                    finish()
+                }
+            }
+        })
     }
 
     override fun onDestroy() {
