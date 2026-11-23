@@ -121,6 +121,7 @@ class BrowserController(
 
         val result = tabManager.close(tabId) ?: return false
         result.closedTab.session.close()
+        tabAccessOrder.remove(tabId)
         stateStore.removeTab(tabId)
 
         if (wasDisplayed) {
@@ -254,7 +255,10 @@ class BrowserController(
     private fun onBrowserSessionChanged(session: BrowserSession) {
         if (destroyed) return
         val tab = tabManager.findBySession(session) ?: return
-        session.serializedState?.let { state ->
+        val state = session.serializedState
+        if (state == null) {
+            stateStore.removeSessionState(tab.id)
+        } else {
             stateStore.saveSessionState(tab.id, state)
         }
         onChanged()
