@@ -2,7 +2,7 @@
 
 **Aether** is an Android browser project focused on privacy, transparent controls, and a maintainable architecture. The current Android MVP uses **Mozilla GeckoView** behind an internal browser-engine contract.
 
-> **Project status:** Early Android MVP. Basic web navigation and YouTube playback have been reported working on a physical Android device. Session-backed tabs are now under CI validation.
+> **Project status:** Early Android MVP. CI has successfully run lint, unit tests, and a debug APK build. The user has manually validated basic navigation, YouTube playback, and tab creation/switching/closing on a physical Android device. Full session restoration, security UX, and performance characterization remain incomplete.
 
 ## Goals
 
@@ -14,18 +14,21 @@
 
 ## Current status
 
-See [the roadmap](docs/ROADMAP.md) for milestones and acceptance criteria.
+See [the roadmap](docs/ROADMAP.md) and [the foundation review](docs/FOUNDATION_REVIEW.md) for acceptance criteria and prioritized engineering work.
 
 | Area | Status |
 |---|---|
-| Repository foundation | Established |
-| Architecture and privacy requirements | Documented |
-| Android Gradle project | Implemented |
-| GeckoView proof of concept | Basic navigation tested |
-| Session-backed tabs | Implemented; CI validation pending |
-| Search/address bar | Basic HTTPS-first URL and Google search handling |
+| Repository and Android Gradle project | Implemented |
+| CI lint, unit tests, debug APK | Passing on the latest recorded run |
+| GeckoView basic navigation | User-validated on a physical Android device |
+| Tab creation, selection, closing | User-validated on a physical Android device |
+| Session-state persistence across process death | Not implemented |
+| Address/search input | Basic HTTPS-first URL handling; Google search is currently hardcoded |
+| Search provider configuration | Not implemented |
+| Site permission prompts and controls | Not implemented |
 | uBlock Origin compatibility | Not tested |
 | History, bookmarks and downloads | Not implemented |
+| Performance and memory benchmarks | Not measured |
 
 ## Documentation
 
@@ -33,6 +36,7 @@ See [the roadmap](docs/ROADMAP.md) for milestones and acceptance criteria.
 - [Android MVP](docs/ANDROID_MVP.md)
 - [Privacy model](docs/PRIVACY_MODEL.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Foundation review](docs/FOUNDATION_REVIEW.md)
 - [Agent instructions](AGENTS.md)
 - [Contribution guide](CONTRIBUTING.md)
 - [ADR 0001: GeckoView](docs/decisions/0001-geckoview-primary-engine.md)
