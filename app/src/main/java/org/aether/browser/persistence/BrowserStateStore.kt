@@ -72,12 +72,6 @@ class BrowserStateStore(context: Context) {
             .filter { it.startsWith(SESSION_PREFIX) && it !in validKeys }
             .forEach(editor::remove)
 
-        tabs.forEach { tab ->
-            val state = tab.serializedSessionState
-            if (state != null) {
-                encrypt(state, tab.id)?.let { editor.putString(sessionKey(tab.id), it) }
-            }
-        }
         editor.apply()
     }
 
@@ -86,6 +80,11 @@ class BrowserStateStore(context: Context) {
         if (serializedState.length > MAX_STATE_CHARS) return
         val encrypted = encrypt(serializedState, tabId) ?: return
         preferences.edit().putString(sessionKey(tabId), encrypted).apply()
+    }
+
+    @Synchronized
+    fun removeSessionState(tabId: Long) {
+        preferences.edit().remove(sessionKey(tabId)).apply()
     }
 
     @Synchronized
