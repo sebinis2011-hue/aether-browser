@@ -22,8 +22,8 @@ See [the roadmap](docs/ROADMAP.md) and [the foundation review](docs/FOUNDATION_R
 | CI lint, unit tests, debug APK | Passing on the latest recorded run |
 | GeckoView basic navigation | User-validated on a physical Android device |
 | Tab creation, selection, closing | User-validated on a physical Android device |
-| Session-state persistence across process death | Not implemented |
-| Address/search input | Basic HTTPS-first URL handling; Google search is currently hardcoded |
+| Encrypted GeckoSession state save/restore | Implemented; device/process-death validation pending |
+| Address/search input | HTTP(S)-only resolver with unsafe-scheme rejection and IDN handling; Google search is currently hardcoded |
 | Search provider configuration | Not implemented |
 | Site permission prompts and controls | Not implemented |
 | uBlock Origin compatibility | Not tested |
@@ -37,6 +37,7 @@ See [the roadmap](docs/ROADMAP.md) and [the foundation review](docs/FOUNDATION_R
 - [Privacy model](docs/PRIVACY_MODEL.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Foundation review](docs/FOUNDATION_REVIEW.md)
+- Session snapshots are locally encrypted with Android Keystore AES-GCM; restoration across process death still requires physical-device validation.
 - [Agent instructions](AGENTS.md)
 - [Contribution guide](CONTRIBUTING.md)
 - [ADR 0001: GeckoView](docs/decisions/0001-geckoview-primary-engine.md)
