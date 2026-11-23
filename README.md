@@ -37,6 +37,7 @@ See [the roadmap](docs/ROADMAP.md) and [the foundation review](docs/FOUNDATION_R
 - [Privacy model](docs/PRIVACY_MODEL.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Foundation review](docs/FOUNDATION_REVIEW.md)
+- [GeckoView engineering research](docs/GECKOVIEW_ENGINEERING_RESEARCH.md)
 - Session snapshots are locally encrypted with Android Keystore AES-GCM; restoration across process death still requires physical-device validation.
 - [Agent instructions](AGENTS.md)
 - [Contribution guide](CONTRIBUTING.md)
