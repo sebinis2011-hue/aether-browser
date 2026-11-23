@@ -17,25 +17,16 @@ import androidx.activity.OnBackPressedCallback
 import org.aether.browser.engine.BrowserEngine
 import org.aether.browser.engine.BrowserSession
 import org.aether.browser.engine.gecko.GeckoViewBrowserEngine
-import org.aether.browser.navigation.NavigationResolver
 import org.aether.browser.persistence.BrowserStateStore
-import org.aether.browser.persistence.SavedTabState
+import org.aether.browser.tabs.BrowserController
+import org.aether.browser.tabs.BrowserSessionHost
 import org.aether.browser.tabs.BrowserTab
-import org.aether.browser.tabs.TabManager
 
 class MainActivity : ComponentActivity() {
-    companion object {
-        private const val DEFAULT_START_URL = "about:blank"
-    }
-
-    private val tabManager = TabManager()
-    private val navigationResolver = NavigationResolver()
-    private var nextTabId = 1L
-    private var attachedSession: BrowserSession? = null
-
     private lateinit var browserEngine: BrowserEngine
     private lateinit var browserStateStore: BrowserStateStore
     private lateinit var browserView: View
+    private lateinit var controller: BrowserController
     private lateinit var addressBar: EditText
     private lateinit var backButton: Button
     private lateinit var tabsStrip: LinearLayout
@@ -49,9 +40,40 @@ class MainActivity : ComponentActivity() {
         browserView = browserEngine.createView(this)
 
         buildBrowserUi()
+        controller = BrowserController(
+            sessionHost = createSessionHost(),
+            stateStore = browserStateStore,
+            onChanged = ::refreshBrowserUi
+        )
         registerBackNavigation()
-        restoreTabs()
+        controller.initialize()
+        refreshBrowserUi()
     }
+
+    private fun createSessionHost(): BrowserSessionHost =
+        object : BrowserSessionHost {
+            override fun createSession(
+                onStateChanged: (BrowserSession) -> Unit,
+                serializedState: String?
+            ): BrowserSession = browserEngine.createSession(
+                onStateChanged = { session ->
+                    runOnUiThread {
+                        if (::controller.isInitialized && !isDestroyed) {
+                            onStateChanged(session)
+                        }
+                    }
+                },
+                serializedState = serializedState
+            )
+
+            override fun attach(session: BrowserSession) {
+                browserEngine.attach(browserView, session)
+            }
+
+            override fun detach(session: BrowserSession) {
+                browserEngine.detach(browserView, session)
+            }
+        }
 
     private fun buildBrowserUi() {
         val root = LinearLayout(this).apply {
@@ -128,7 +150,7 @@ class MainActivity : ComponentActivity() {
             textSize = 20f
             contentDescription = "Nueva pestaña"
             setOnClickListener {
-                createTab()
+                controller.createTab()
                 addressBar.requestFocus()
             }
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(44))
@@ -157,152 +179,27 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
     }
 
-    private fun restoreTabs() {
-        val saved = browserStateStore.load()
-        if (saved.tabs.isEmpty()) {
-            createTab(DEFAULT_START_URL)
-            return
-        }
-
-        saved.tabs.forEach { tab ->
-            createTab(
-                initialState = tab.serializedSessionState,
-                tabId = tab.id,
-                select = false
-            )
-        }
-
-        val activeId = saved.activeTabId ?: tabManager.tabs.firstOrNull()?.id
-        activeId?.let(::showTab)
-        saveCurrentState()
-    }
-
-    private fun createTab(
-        initialUrl: String? = null,
-        initialState: String? = null,
-        tabId: Long? = null,
-        select: Boolean = true
-    ): BrowserTab {
-        val id = tabId ?: nextTabId++
-        nextTabId = maxOf(nextTabId, id + 1)
-
-        val session = browserEngine.createSession(
-            onStateChanged = ::onBrowserSessionChanged,
-            serializedState = initialState
-        )
-        if (!initialState.isNullOrBlank() && session.serializedState == null) {
-            browserStateStore.removeSessionState(id)
-        }
-
-        val tab = BrowserTab(id, session)
-        tabManager.add(tab)
-
-        if (select || attachedSession == null) {
-            showTab(tab.id)
-        }
-
-        if (!initialUrl.isNullOrBlank()) {
-            session.load(initialUrl)
-        }
-
-        renderTabs()
-        updateActiveTabUi()
-        saveCurrentState()
-        return tab
-    }
-
-    private fun showTab(tabId: Long) {
-        val target = tabManager.findById(tabId) ?: return
-        if (attachedSession === target.session) {
-            tabManager.select(tabId)
-            renderTabs()
-            updateActiveTabUi()
-            saveCurrentState()
-            return
-        }
-
-        attachedSession?.let { current ->
-            browserEngine.detach(browserView, current)
-        }
-
-        val selected = tabManager.select(tabId) ?: return
-        browserEngine.attach(browserView, selected.session)
-        attachedSession = selected.session
-
-        renderTabs()
-        updateActiveTabUi()
-        saveCurrentState()
-    }
-
-    private fun closeTab(tabId: Long) {
-        val tab = tabManager.findById(tabId) ?: return
-        val wasDisplayed = attachedSession === tab.session
-
-        if (wasDisplayed) {
-            browserEngine.detach(browserView, tab.session)
-            attachedSession = null
-        }
-
-        val result = tabManager.close(tabId) ?: return
-        result.closedTab.session.close()
-        browserStateStore.removeTab(tabId)
-
-        if (wasDisplayed) {
-            val replacement = result.activeTab
-            if (replacement != null) {
-                showTab(replacement.id)
-            } else {
-                createTab()
-            }
-        } else {
-            renderTabs()
-            updateActiveTabUi()
-            saveCurrentState()
-        }
-    }
-
     private fun navigate(input: String) {
-        val target = navigationResolver.resolve(input) ?: return
-        val activeTab = tabManager.activeTab() ?: createTab()
+        val target = controller.navigate(input) ?: return
         addressBar.setText(target)
         addressBar.clearFocus()
         hideKeyboard()
-        activeTab.session.load(target)
     }
 
     private fun navigateBack() {
-        val active = tabManager.activeTab() ?: return
-        if (active.session.canGoBack) {
-            active.session.goBack()
-        }
+        controller.goBack()
     }
 
-    private fun onBrowserSessionChanged(session: BrowserSession) {
-        runOnUiThread {
-            val tab = tabManager.findBySession(session) ?: return@runOnUiThread
-            session.serializedState?.let { state ->
-                browserStateStore.saveSessionState(tab.id, state)
-            }
-            renderTabs()
-            if (tabManager.activeTab()?.session === session) {
-                updateActiveTabUi()
-            }
-        }
-    }
-
-    private fun saveCurrentState() {
-        if (!::browserStateStore.isInitialized) return
-        val savedTabs = tabManager.tabs.map { tab ->
-            SavedTabState(tab.id, tab.session.serializedState)
-        }
-        browserStateStore.saveTabIndex(savedTabs, tabManager.activeTabId)
+    private fun refreshBrowserUi() {
+        if (!::tabsStrip.isInitialized || isDestroyed) return
+        renderTabs()
+        updateActiveTabUi()
     }
 
     private fun renderTabs() {
-        if (!::tabsStrip.isInitialized) return
         tabsStrip.removeAllViews()
 
-        tabManager.tabs.forEachIndexed { index, tab ->
+        controller.tabs.forEachIndexed { index, tab ->
             val tabItem = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -312,11 +209,11 @@ class MainActivity : ComponentActivity() {
                 text = (index + 1).toString() + " · " + tabLabel(tab)
                 isAllCaps = false
                 textSize = 11f
-                isSelected = tab.id == tabManager.activeTabId
+                isSelected = tab.id == controller.activeTabId
                 alpha = if (isSelected) 1f else 0.78f
                 contentDescription = "Cambiar a pestaña " + (index + 1)
                 setPadding(dp(8), 0, dp(8), 0)
-                setOnClickListener { showTab(tab.id) }
+                setOnClickListener { controller.selectTab(tab.id) }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     dp(42)
@@ -329,7 +226,7 @@ class MainActivity : ComponentActivity() {
                 textSize = 14f
                 contentDescription = "Cerrar pestaña " + (index + 1)
                 setPadding(0, 0, 0, 0)
-                setOnClickListener { closeTab(tab.id) }
+                setOnClickListener { controller.closeTab(tab.id) }
                 layoutParams = LinearLayout.LayoutParams(dp(36), dp(42))
             }
 
@@ -353,12 +250,14 @@ class MainActivity : ComponentActivity() {
             return title.take(16)
         }
 
-        val host = runCatching { android.net.Uri.parse(tab.session.url).host }.getOrNull()
+        val host = runCatching {
+            android.net.Uri.parse(tab.session.url).host
+        }.getOrNull()
         return host?.take(16) ?: "Nueva"
     }
 
     private fun updateActiveTabUi() {
-        val active = tabManager.activeTab()
+        val active = controller.activeTab
         if (active == null) {
             backButton.isEnabled = false
             statusText.text = "Aether"
@@ -377,7 +276,7 @@ class MainActivity : ComponentActivity() {
         statusText.text = if (active.session.isLoading) {
             "Cargando…"
         } else {
-            "Aether · " + tabManager.tabs.size + " pestaña(s)"
+            "Aether · " + controller.tabCount + " pestaña(s)"
         }
     }
 
@@ -389,10 +288,7 @@ class MainActivity : ComponentActivity() {
     private fun registerBackNavigation() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val active = tabManager.activeTab()
-                if (active?.session?.canGoBack == true) {
-                    active.session.goBack()
-                } else {
+                if (!controller.goBack()) {
                     finish()
                 }
             }
@@ -401,30 +297,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        attachedSession?.setVisible(true)
+        if (::controller.isInitialized) controller.onStart()
     }
 
     override fun onStop() {
-        tabManager.tabs.forEach { it.session.flushState() }
-        attachedSession?.setVisible(false)
-        saveCurrentState()
+        if (::controller.isInitialized) controller.onStop()
         super.onStop()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        tabManager.tabs.forEach { it.session.flushState() }
-        saveCurrentState()
+        if (::controller.isInitialized) controller.flushAndSaveState()
         super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
-        attachedSession?.let { current ->
-            if (::browserView.isInitialized && ::browserEngine.isInitialized) {
-                browserEngine.detach(browserView, current)
-            }
-        }
-        attachedSession = null
-        tabManager.clear().forEach { it.session.close() }
+        if (::controller.isInitialized) controller.destroy()
         super.onDestroy()
     }
 
