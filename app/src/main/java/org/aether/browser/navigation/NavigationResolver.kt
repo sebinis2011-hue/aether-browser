@@ -45,7 +45,7 @@ class NavigationResolver(
         if (originalHost.isBlank() || uri.port > 65535) return null
 
         val host = if (originalHost.startsWith("[") && originalHost.endsWith("]")) {
-            originalHost
+            originalHost.removePrefix("[").removeSuffix("]")
         } else {
             IDN.toASCII(originalHost)
         }
@@ -71,7 +71,9 @@ class NavigationResolver(
         if (host.isBlank()) return false
 
         if (IPV4_PATTERN.matches(host)) {
-            return host.split('.').all { it.toIntOrNull() in 0..255 }
+            return host.split('.').all { octet ->
+                octet.toIntOrNull()?.let { it in 0..255 } == true
+            }
         }
 
         val asciiHost = runCatching { IDN.toASCII(host) }.getOrNull() ?: return false
