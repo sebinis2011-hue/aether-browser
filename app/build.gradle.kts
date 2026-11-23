@@ -26,7 +26,8 @@ kotlin {
     }
 }
 
-dependencies {\n    testImplementation("junit:junit:4.13.2")
+dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("org.mozilla.geckoview:geckoview:152.0.20260713164047")
+    testImplementation("junit:junit:4.13.2")
 }
