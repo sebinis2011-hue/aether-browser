@@ -45,7 +45,7 @@ class NavigationResolver(
         if (authority.contains('@')) return null
 
         val rawHost: String
-        val port: Int?
+        val port: Int
         val ipv6: Boolean
         if (authority.startsWith("[")) {
             val closingBracket = authority.indexOf(']')
@@ -53,22 +53,24 @@ class NavigationResolver(
             rawHost = authority.substring(1, closingBracket)
             val suffix = authority.substring(closingBracket + 1)
             if (suffix.isEmpty()) {
-                port = null
+                port = -1
             } else {
                 if (!suffix.startsWith(":")) return null
-                port = suffix.substring(1).toIntOrNull() ?: return null
-                if (port !in 1..65535) return null
+                val parsedPort = suffix.substring(1).toIntOrNull() ?: return null
+                if (parsedPort !in 1..65535) return null
+                port = parsedPort
             }
             ipv6 = true
         } else {
             val colon = authority.lastIndexOf(':')
             if (colon >= 0) {
                 rawHost = authority.substring(0, colon)
-                port = authority.substring(colon + 1).toIntOrNull() ?: return null
-                if (port !in 1..65535) return null
+                val parsedPort = authority.substring(colon + 1).toIntOrNull() ?: return null
+                if (parsedPort !in 1..65535) return null
+                port = parsedPort
             } else {
                 rawHost = authority
-                port = null
+                port = -1
             }
             ipv6 = false
         }
@@ -79,7 +81,7 @@ class NavigationResolver(
         } else {
             IDN.toASCII(rawHost, IDN.USE_STD3_ASCII_RULES).lowercase()
         }
-        val normalizedAuthority = host + (port?.let { ":$it" } ?: "")
+        val normalizedAuthority = host + if (port > 0) ":$port" else ""
         val path = uri.rawPath?.ifEmpty { "/" } ?: "/"
         val query = uri.rawQuery?.let { "?$it" }.orEmpty()
         val fragment = uri.rawFragment?.let { "#$it" }.orEmpty()
