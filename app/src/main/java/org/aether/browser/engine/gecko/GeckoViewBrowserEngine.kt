@@ -15,11 +15,9 @@ import org.mozilla.geckoview.GeckoView
  * No GeckoView object is retained by the runtime owner.
  */
 class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
-    private companion object {
-        const val SESSION_STATE_PREFIX = "geckoview:152.0.20260713164047:"
-    }
-
     companion object {
+        private const val SESSION_STATE_PREFIX = "geckoview:152.0.20260713164047:"
+
         @Volatile
         private var sharedRuntime: GeckoRuntime? = null
 
