@@ -113,6 +113,28 @@ class BrowserControllerTest {
         assertEquals(29L, fixture.controller.activeTabId)
         assertSame(fixture.host.sessions[1], fixture.host.attachedSession)
         assertEquals(3L, fixture.host.nextSessionId)
+        assertFalse((fixture.host.sessions[0]).isOpen)
+        assertTrue((fixture.host.sessions[1]).isOpen)
+    }
+
+    @Test
+    fun keepsOnlyTheSelectedAndTwoMostRecentlyUsedNativeSessionsOpen() {
+        val fixture = Fixture()
+        fixture.controller.initialize()
+        val tabs = mutableListOf(fixture.controller.activeTab!!)
+
+        repeat(4) {
+            tabs += fixture.controller.createTab()
+        }
+
+        assertEquals(5, fixture.controller.tabCount)
+        assertEquals(3, fixture.host.sessions.count { it.isOpen })
+        assertTrue(fixture.host.sessions[0].suspendCount > 0)
+        assertTrue(fixture.host.sessions[1].suspendCount > 0)
+
+        assertTrue(fixture.controller.selectTab(tabs.first().id))
+        assertTrue(tabs.first().session.isOpen)
+        assertEquals(3, fixture.host.sessions.count { it.isOpen })
     }
 
     @Test
@@ -250,6 +272,7 @@ class BrowserControllerTest {
 
         override fun attach(session: BrowserSession) {
             attachedSession = session
+            session.setVisible(true)
             attachCount += 1
         }
 
@@ -257,6 +280,7 @@ class BrowserControllerTest {
             if (attachedSession === session) {
                 attachedSession = null
             }
+            session.setVisible(false)
             detachCount += 1
         }
     }
@@ -312,6 +336,10 @@ class BrowserControllerTest {
             private set
         override var serializedState: String? = initialState
             private set
+        override var isOpen: Boolean = false
+            private set
+        var suspendCount = 0
+            private set
         val loadedUrls = mutableListOf<String>()
         var closeCount = 0
             private set
@@ -348,10 +376,20 @@ class BrowserControllerTest {
 
         override fun setVisible(visible: Boolean) {
             this.visible = visible
+            if (visible) isOpen = true
+        }
+
+        override fun suspendSession() {
+            if (isOpen) {
+                suspendCount += 1
+                isOpen = false
+                visible = false
+            }
         }
 
         override fun close() {
             closeCount += 1
+            isOpen = false
         }
 
         fun publishState(value: String) {
