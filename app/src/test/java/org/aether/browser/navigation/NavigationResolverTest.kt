@@ -65,4 +65,22 @@ class NavigationResolverTest {
             resolver.resolve("bücher.example")
         )
     }
+    @Test
+    fun encodedPathIsPreserved() {
+        assertEquals(
+            "https://example.org/a%2Fb",
+            resolver.resolve("https://example.org/a%2Fb")
+        )
+    }
+
+    @Test
+    fun ipv6LiteralIsAccepted() {
+        assertEquals("https://[::1]/", resolver.resolve("[::1]"))
+    }
+
+    @Test
+    fun invalidPortsAreRejected() {
+        assertNull(resolver.resolve("example.org:99999"))
+    }
+
 }
