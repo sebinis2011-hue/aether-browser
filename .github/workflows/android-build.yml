@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "bootstrap/**", "hardening/**"]
+    branches: [main, "bootstrap/**", "hardening/**", "refactor/**"]
   workflow_dispatch:
 
 permissions:
