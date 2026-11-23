@@ -33,7 +33,7 @@ The core contracts, GeckoView adapter, encrypted session persistence, and a pure
 
 ## 3. Engine abstraction
 
-The UI and tab model depend on the internal `BrowserEngine` and `BrowserSession` contracts rather than GeckoView classes. The current contract covers view creation, session creation, attachment/detachment, URL loading, back navigation, visibility, session closure, and opaque session-state save/restore/flush operations. The UI never parses GeckoView's serialized state.
+The UI and tab model depend on the internal `BrowserEngine` and `BrowserSession` contracts rather than GeckoView classes. The current contract covers view creation, session creation, attachment/detachment, URL loading, back and forward navigation, per-session navigation capability state, visibility, session closure, and opaque session-state save/restore/flush operations. The UI never parses GeckoView's serialized state.
 
 GeckoView is the only engine in the MVP. Its implementation lives behind `GeckoViewBrowserEngine`. A second engine is a future research item, not a current implementation requirement. The abstraction should stay small and must not become a premature plugin framework.
 
@@ -47,7 +47,7 @@ Each Gecko session publishes opaque serialized state through `ProgressDelegate.o
 
 ## 5. Android UI
 
-The browser chrome currently uses native Android Views to keep the MVP small. It contains an address/search field, back button, horizontal tab strip, close controls, new-tab control, browser surface, and a minimal loading/status label. Address-bar parsing lives in a pure Kotlin `NavigationResolver`; only HTTP and HTTPS schemes are accepted, unsafe schemes and credential-bearing URLs are rejected, domains default to HTTPS, and other text is encoded as a search query. Google remains the current fixed search provider.
+The browser chrome currently uses native Android Views to keep the MVP small. It contains an address/search field, back and forward controls, a compact tab-count entry point, a new-tab control, browser surface, and a minimal loading/status label. The tab overview opens as a dedicated scrollable list with the title and current URL for every open tab, a clear active-tab state, direct tab selection, and per-tab close controls. This keeps the main toolbar uncluttered while preserving access to every open page. Address-bar parsing lives in a pure Kotlin `NavigationResolver`; only HTTP and HTTPS schemes are accepted, unsafe schemes and credential-bearing URLs are rejected, domains default to HTTPS, and other text is encoded as a search query. Google remains the current fixed search provider.
 
 ## 6. GeckoView integration
 
