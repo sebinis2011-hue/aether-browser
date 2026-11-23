@@ -247,8 +247,10 @@ class BrowserController(
             .filter { it.id != tabManager.activeTabId && it.session.isOpen }
             .sortedBy { tabAccessOrder[it.id] ?: Long.MIN_VALUE }
 
+        val excessCount = (inactiveOpenTabs.size - MAX_CACHED_INACTIVE_SESSIONS)
+            .coerceAtLeast(0)
         inactiveOpenTabs
-            .drop(MAX_CACHED_INACTIVE_SESSIONS)
+            .take(excessCount)
             .forEach { it.session.suspendSession() }
     }
 
