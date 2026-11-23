@@ -28,6 +28,9 @@ interface BrowserSession {
     val canGoBack: Boolean
     val canGoForward: Boolean
 
+    /** Whether the underlying engine session is currently open. */
+    val isOpen: Boolean
+
     /** Opaque, engine-owned serialized state. May contain sensitive form data. */
     val serializedState: String?
 
@@ -39,6 +42,12 @@ interface BrowserSession {
 
     /** Restores an opaque state produced by this engine implementation. */
     fun restoreState(serializedState: String): Boolean
+
+    /**
+     * Releases the live engine session while retaining its latest serializable state.
+     * The session must be recreated lazily when this tab is selected again.
+     */
+    fun suspendSession()
 
     /** Requests that the engine publish its latest serializable state. */
     fun flushState()
