@@ -1,8 +1,8 @@
 # Aether Browser
 
-**Aether** is an Android browser project focused on privacy, transparent controls, and a maintainable architecture. The initial implementation targets **Mozilla GeckoView**.
+**Aether** is an Android browser project focused on privacy, transparent controls, and a maintainable architecture. The current Android MVP uses **Mozilla GeckoView** behind an internal browser-engine contract.
 
-> **Project status:** Foundation and technical planning. The Android application has not been implemented yet.
+> **Project status:** Early Android MVP. Basic web navigation and YouTube playback have been reported working on a physical Android device. Session-backed tabs are now under CI validation.
 
 ## Goals
 
@@ -18,15 +18,19 @@ See [the roadmap](docs/ROADMAP.md) for milestones and acceptance criteria.
 
 | Area | Status |
 |---|---|
-| Repository foundation | In progress |
-| Architecture and privacy requirements | Drafted |
-| Android Gradle project | Not started |
-| GeckoView proof of concept | Not started |
+| Repository foundation | Established |
+| Architecture and privacy requirements | Documented |
+| Android Gradle project | Implemented |
+| GeckoView proof of concept | Basic navigation tested |
+| Session-backed tabs | Implemented; CI validation pending |
+| Search/address bar | Basic HTTPS-first URL and Google search handling |
 | uBlock Origin compatibility | Not tested |
+| History, bookmarks and downloads | Not implemented |
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Android MVP](docs/ANDROID_MVP.md)
 - [Privacy model](docs/PRIVACY_MODEL.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Agent instructions](AGENTS.md)
@@ -47,6 +51,7 @@ See [the roadmap](docs/ROADMAP.md) for milestones and acceptance criteria.
 
 - [GeckoView documentation](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/)
 - [GeckoView quick start](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/consumer/geckoview-quick-start.html)
+- [GeckoView architecture](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/contributor/geckoview-architecture.html)
 - [GeckoView WebExtensions](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/consumer/web-extensions.html)
 
 ## License
