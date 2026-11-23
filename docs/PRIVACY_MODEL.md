@@ -29,7 +29,7 @@ Do not automatically grant website permissions.
 
 ## 4. Storage and deletion
 
-Browsing history, bookmarks, settings, downloads metadata, cookies, and site storage have different purposes and lifecycles. Document what is retained, where it is retained, and how users clear it.
+Browsing history, bookmarks, settings, downloads metadata, cookies, and site storage have different purposes and lifecycles. Document what is retained, where it is retained, and how users clear it. The current tab-restoration feature persists GeckoView session snapshots locally; those snapshots can contain form data and are encrypted using AES-GCM with a key held by Android Keystore. The tab index and active-tab ID are stored as non-sensitive metadata. Session snapshots are version-tagged to prevent blind restoration across GeckoView upgrades and are excluded from Android backup by the app's backup policy. This reduces exposure at rest but does not protect against a compromised OS, malicious code running as the app, or an unlocked device.
 
 Private browsing must not persist history or session state beyond the behavior guaranteed by the selected GeckoView implementation. Verify rather than assume the semantics.
 
@@ -59,4 +59,5 @@ Privacy claims require evidence. At minimum:
 - inspect dependencies for analytics/telemetry SDKs;
 - inspect app-originated network traffic in a controlled test;
 - verify that debug logs do not contain URLs, tokens, cookies, or page content;
-- test clear-data and private-session behavior.
+- test clear-data and private-session behavior;
+- verify encrypted session snapshots are not written as plaintext and that tampering or a missing Keystore key causes safe snapshot rejection.
