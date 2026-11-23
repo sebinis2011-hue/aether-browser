@@ -14,9 +14,10 @@ import org.mozilla.geckoview.GeckoView
  * The runtime is process-scoped; individual GeckoSessions are tab-scoped.
  * No GeckoView object is retained by the runtime owner.
  */
+private const val GECKOVIEW_GECKOVIEW_SESSION_STATE_PREFIX = "geckoview:152.0.20260713164047:"
+
 class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     companion object {
-        private const val SESSION_STATE_PREFIX = "geckoview:152.0.20260713164047:"
 
         @Volatile
         private var sharedRuntime: GeckoRuntime? = null
@@ -146,8 +147,8 @@ private class GeckoBrowserSession(
     }
 
     override fun restoreState(serializedState: String): Boolean {
-        if (!serializedState.startsWith(SESSION_STATE_PREFIX)) return false
-        val engineState = serializedState.removePrefix(SESSION_STATE_PREFIX)
+        if (!serializedState.startsWith(GECKOVIEW_SESSION_STATE_PREFIX)) return false
+        val engineState = serializedState.removePrefix(GECKOVIEW_SESSION_STATE_PREFIX)
         val restored = runCatching {
             GeckoSession.SessionState.fromString(engineState)
         }.getOrNull() ?: return false
@@ -197,7 +198,7 @@ private class GeckoBrowserSession(
     }
 
     fun updateSerializedState(value: String?) {
-        serializedState = value?.let { SESSION_STATE_PREFIX + it }
+        serializedState = value?.let { GECKOVIEW_SESSION_STATE_PREFIX + it }
         onStateChanged(this)
     }
 }
