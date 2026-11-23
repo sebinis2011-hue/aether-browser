@@ -11,14 +11,14 @@ import org.mozilla.geckoview.GeckoView
 /**
  * GeckoView implementation of Aether's engine contract.
  *
- * The runtime is process-scoped; individual GeckoSessions are tab-scoped.
- * No GeckoView object is retained by the runtime owner.
+ * The runtime is process-scoped. Tab wrappers are cheap and can exist without
+ * opening native GeckoSessions. A native session is opened only when its tab
+ * is attached to the single GeckoView.
  */
 private const val GECKOVIEW_SESSION_STATE_PREFIX = "geckoview:152.0.20260713164047:"
 
 class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     companion object {
-
         @Volatile
         private var sharedRuntime: GeckoRuntime? = null
 
@@ -38,59 +38,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     override fun createSession(
         onStateChanged: (BrowserSession) -> Unit,
         serializedState: String?
-    ): BrowserSession {
-        val nativeSession = GeckoSession()
-        val browserSession = GeckoBrowserSession(nativeSession, onStateChanged)
-
-        nativeSession.setContentDelegate(object : GeckoSession.ContentDelegate {
-            override fun onTitleChange(session: GeckoSession, title: String?) {
-                browserSession.updateTitle(title)
-            }
-        })
-
-        nativeSession.setNavigationDelegate(object : GeckoSession.NavigationDelegate {
-            override fun onLocationChange(
-                session: GeckoSession,
-                url: String?,
-                perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
-                hasUserGesture: Boolean
-            ) {
-                browserSession.updateUrl(url)
-            }
-
-            override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
-                browserSession.updateCanGoBack(canGoBack)
-            }
-
-            override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
-                browserSession.updateCanGoForward(canGoForward)
-            }
-        })
-
-        nativeSession.setProgressDelegate(object : GeckoSession.ProgressDelegate {
-            override fun onPageStart(session: GeckoSession, url: String) {
-                browserSession.updateLoading(true)
-            }
-
-            override fun onPageStop(session: GeckoSession, success: Boolean) {
-                browserSession.updateLoading(false)
-            }
-
-            override fun onSessionStateChange(
-                session: GeckoSession,
-                sessionState: GeckoSession.SessionState
-            ) {
-                browserSession.updateSerializedState(sessionState.toString())
-            }
-        })
-
-        nativeSession.open(runtime)
-        if (!serializedState.isNullOrBlank()) {
-            browserSession.restoreState(serializedState)
-        }
-        nativeSession.setActive(false)
-        return browserSession
-    }
+    ): BrowserSession = GeckoBrowserSession(runtime, onStateChanged, serializedState)
 
     override fun attach(view: View, session: BrowserSession) {
         val geckoView = view as? GeckoView
@@ -102,7 +50,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
             geckoView.releaseSession()
         }
 
-        geckoView.setSession(geckoSession.nativeSession)
+        geckoView.setSession(geckoSession.openIfNeeded())
         geckoSession.setVisible(true)
     }
 
@@ -120,9 +68,16 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 }
 
 private class GeckoBrowserSession(
-    internal val nativeSession: GeckoSession,
-    private val onStateChanged: (BrowserSession) -> Unit
+    private val runtime: GeckoRuntime,
+    private val onStateChanged: (BrowserSession) -> Unit,
+    initialSerializedState: String?
 ) : BrowserSession {
+    internal var nativeSession: GeckoSession? = null
+        private set
+
+    private var permanentlyClosed = false
+    private var suspendAfterStateFlush = false
+
     override var url: String = ""
         private set
 
@@ -138,25 +93,104 @@ private class GeckoBrowserSession(
     override var canGoForward: Boolean = false
         private set
 
-    override var serializedState: String? = null
+    override val isOpen: Boolean
+        get() = nativeSession?.isOpen == true
+
+    override var serializedState: String? = initialSerializedState
         private set
 
-    override fun load(url: String) {
-        if (nativeSession.isOpen) {
-            nativeSession.loadUri(url)
+    /**
+     * Opens the native GeckoSession only when the tab is actually displayed.
+     * Restored tabs therefore do not all allocate Gecko resources at startup.
+     */
+    fun openIfNeeded(): GeckoSession {
+        check(!permanentlyClosed) { "This browser session has been closed." }
+        nativeSession?.takeIf { it.isOpen }?.let { return it }
+
+        val session = GeckoSession()
+        nativeSession = session
+        installDelegates(session)
+        session.open(runtime)
+
+        val savedState = serializedState
+        if (!savedState.isNullOrBlank()) {
+            val engineState = savedState.removePrefix(GECKOVIEW_SESSION_STATE_PREFIX)
+            val restored = if (savedState.startsWith(GECKOVIEW_SESSION_STATE_PREFIX)) {
+                runCatching { GeckoSession.SessionState.fromString(engineState) }.getOrNull()
+            } else {
+                null
+            }
+
+            if (restored != null) {
+                session.restoreState(restored)
+            } else {
+                serializedState = null
+                onStateChanged(this)
+            }
         }
+
+        return session
+    }
+
+    private fun installDelegates(session: GeckoSession) {
+        session.setContentDelegate(object : GeckoSession.ContentDelegate {
+            override fun onTitleChange(sessionFromCallback: GeckoSession, value: String?) {
+                if (isCurrent(sessionFromCallback)) updateTitle(value)
+            }
+        })
+
+        session.setNavigationDelegate(object : GeckoSession.NavigationDelegate {
+            override fun onLocationChange(
+                sessionFromCallback: GeckoSession,
+                url: String?,
+                perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean
+            ) {
+                if (isCurrent(sessionFromCallback)) updateUrl(url)
+            }
+
+            override fun onCanGoBack(sessionFromCallback: GeckoSession, canGoBack: Boolean) {
+                if (isCurrent(sessionFromCallback)) updateCanGoBack(canGoBack)
+            }
+
+            override fun onCanGoForward(sessionFromCallback: GeckoSession, canGoForward: Boolean) {
+                if (isCurrent(sessionFromCallback)) updateCanGoForward(canGoForward)
+            }
+        })
+
+        session.setProgressDelegate(object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(sessionFromCallback: GeckoSession, url: String) {
+                if (isCurrent(sessionFromCallback)) updateLoading(true)
+            }
+
+            override fun onPageStop(sessionFromCallback: GeckoSession, success: Boolean) {
+                if (isCurrent(sessionFromCallback)) updateLoading(false)
+            }
+
+            override fun onSessionStateChange(
+                sessionFromCallback: GeckoSession,
+                sessionState: GeckoSession.SessionState
+            ) {
+                if (isCurrent(sessionFromCallback)) {
+                    updateSerializedState(sessionState.toString())
+                }
+            }
+        })
+    }
+
+    private fun isCurrent(session: GeckoSession): Boolean =
+        !permanentlyClosed && nativeSession === session
+
+    override fun load(url: String) {
+        openIfNeeded().loadUri(url)
     }
 
     override fun goBack() {
-        if (nativeSession.isOpen && canGoBack) {
-            nativeSession.goBack()
-        }
+        nativeSession?.takeIf { it.isOpen && canGoBack }?.goBack()
     }
 
     override fun goForward() {
-        if (nativeSession.isOpen && canGoForward) {
-            nativeSession.goForward()
-        }
+        nativeSession?.takeIf { it.isOpen && canGoForward }?.goForward()
     }
 
     override fun restoreState(serializedState: String): Boolean {
@@ -167,56 +201,84 @@ private class GeckoBrowserSession(
         }.getOrNull() ?: return false
 
         this.serializedState = serializedState
-        nativeSession.restoreState(restored)
+        nativeSession?.takeIf { it.isOpen }?.restoreState(restored)
         return true
     }
 
     override fun flushState() {
-        if (nativeSession.isOpen) {
-            nativeSession.flushSessionState()
-        }
+        nativeSession?.takeIf { it.isOpen }?.flushSessionState()
+    }
+
+    /**
+     * GeckoView flushes session state asynchronously when a session becomes
+     * inactive. Close the native session only after that snapshot is delivered
+     * and the app has had a chance to persist it.
+     */
+    override fun suspendSession() {
+        val session = nativeSession?.takeIf { it.isOpen } ?: return
+        suspendAfterStateFlush = true
+        session.setFocused(false)
+        session.setActive(false)
     }
 
     override fun setVisible(visible: Boolean) {
-        if (nativeSession.isOpen) {
-            nativeSession.setActive(visible)
-            nativeSession.setFocused(visible)
+        if (visible) {
+            suspendAfterStateFlush = false
+            val session = openIfNeeded()
+            session.setActive(true)
+            session.setFocused(true)
+        } else {
+            nativeSession?.takeIf { it.isOpen }?.let { session ->
+                session.setFocused(false)
+                session.setActive(false)
+            }
         }
     }
 
     override fun close() {
-        if (nativeSession.isOpen) {
-            nativeSession.close()
-        }
+        permanentlyClosed = true
+        suspendAfterStateFlush = false
+        closeNativeSession()
     }
 
-    fun updateUrl(value: String?) {
+    private fun closeNativeSession() {
+        val session = nativeSession ?: return
+        nativeSession = null
+        if (session.isOpen) session.close()
+    }
+
+    private fun updateUrl(value: String?) {
         url = value.orEmpty()
         onStateChanged(this)
     }
 
-    fun updateTitle(value: String?) {
+    private fun updateTitle(value: String?) {
         title = value?.takeIf { it.isNotBlank() } ?: "Nueva pestaña"
         onStateChanged(this)
     }
 
-    fun updateLoading(value: Boolean) {
+    private fun updateLoading(value: Boolean) {
         isLoading = value
         onStateChanged(this)
     }
 
-    fun updateCanGoBack(value: Boolean) {
+    private fun updateCanGoBack(value: Boolean) {
         canGoBack = value
         onStateChanged(this)
     }
 
-    fun updateCanGoForward(value: Boolean) {
+    private fun updateCanGoForward(value: Boolean) {
         canGoForward = value
         onStateChanged(this)
     }
 
-    fun updateSerializedState(value: String?) {
+    private fun updateSerializedState(value: String?) {
         serializedState = value?.let { GECKOVIEW_SESSION_STATE_PREFIX + it }
         onStateChanged(this)
+
+        if (suspendAfterStateFlush) {
+            suspendAfterStateFlush = false
+            closeNativeSession()
+        }
     }
 }
