@@ -15,6 +15,10 @@ import org.mozilla.geckoview.GeckoView
  * No GeckoView object is retained by the runtime owner.
  */
 class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
+    private companion object {
+        const val SESSION_STATE_PREFIX = "geckoview:152.0.20260713164047:"
+    }
+
     companion object {
         @Volatile
         private var sharedRuntime: GeckoRuntime? = null
@@ -144,8 +148,10 @@ private class GeckoBrowserSession(
     }
 
     override fun restoreState(serializedState: String): Boolean {
+        if (!serializedState.startsWith(SESSION_STATE_PREFIX)) return false
+        val engineState = serializedState.removePrefix(SESSION_STATE_PREFIX)
         val restored = runCatching {
-            GeckoSession.SessionState.fromString(serializedState)
+            GeckoSession.SessionState.fromString(engineState)
         }.getOrNull() ?: return false
 
         this.serializedState = serializedState
@@ -193,7 +199,7 @@ private class GeckoBrowserSession(
     }
 
     fun updateSerializedState(value: String?) {
-        serializedState = value
+        serializedState = value?.let { SESSION_STATE_PREFIX + it }
         onStateChanged(this)
     }
 }
