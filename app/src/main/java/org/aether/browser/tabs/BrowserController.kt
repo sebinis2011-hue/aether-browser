@@ -22,6 +22,9 @@ interface BrowserSessionHost {
 /**
  * Owns tab/session coordination, navigation decisions and persistence.
  * The Activity is responsible only for rendering the state exposed here.
+ *
+ * All methods are expected to be called on the Android main thread. GeckoView
+ * callbacks must be marshalled to that thread by the BrowserSessionHost.
  */
 class BrowserController(
     private val sessionHost: BrowserSessionHost,
@@ -140,6 +143,7 @@ class BrowserController(
     }
 
     fun goBack(): Boolean {
+        if (destroyed) return false
         val session = activeTab?.session ?: return false
         if (!session.canGoBack) return false
         session.goBack()
@@ -150,15 +154,25 @@ class BrowserController(
         if (!destroyed) attachedSession?.setVisible(true)
     }
 
-    fun onStop() {
+    /**
+     * Flushes engine state and persists the tab index without changing which
+     * session is visible. Used for Android instance-state saving as well.
+     */
+    fun flushAndSaveState() {
         if (destroyed) return
         tabManager.tabs.forEach { it.session.flushState() }
-        attachedSession?.setVisible(false)
         saveCurrentState()
+    }
+
+    fun onStop() {
+        if (destroyed) return
+        flushAndSaveState()
+        attachedSession?.setVisible(false)
     }
 
     fun destroy() {
         if (destroyed) return
+        flushAndSaveState()
         attachedSession?.let(sessionHost::detach)
         attachedSession = null
         tabManager.clear().forEach { it.session.close() }
