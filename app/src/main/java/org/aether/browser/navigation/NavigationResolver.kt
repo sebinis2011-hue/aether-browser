@@ -40,30 +40,57 @@ class NavigationResolver(
         val uri = URI(value)
         val scheme = uri.scheme?.lowercase() ?: return null
         if (scheme != "http" && scheme != "https") return null
-        if (uri.rawUserInfo != null) return null
-        val originalHost = uri.host ?: return null
-        if (originalHost.isBlank() || uri.port > 65535) return null
 
-        val host = if (originalHost.startsWith("[") && originalHost.endsWith("]")) {
-            originalHost.removePrefix("[").removeSuffix("]")
+        val authority = uri.rawAuthority ?: return null
+        if (authority.contains('@')) return null
+
+        val rawHost: String
+        val port: Int?
+        val ipv6: Boolean
+        if (authority.startsWith("[")) {
+            val closingBracket = authority.indexOf(']')
+            if (closingBracket <= 1) return null
+            rawHost = authority.substring(1, closingBracket)
+            val suffix = authority.substring(closingBracket + 1)
+            if (suffix.isEmpty()) {
+                port = null
+            } else {
+                if (!suffix.startsWith(":")) return null
+                port = suffix.substring(1).toIntOrNull() ?: return null
+                if (port !in 1..65535) return null
+            }
+            ipv6 = true
         } else {
-            IDN.toASCII(originalHost)
+            val colon = authority.lastIndexOf(':')
+            if (colon >= 0) {
+                rawHost = authority.substring(0, colon)
+                port = authority.substring(colon + 1).toIntOrNull() ?: return null
+                if (port !in 1..65535) return null
+            } else {
+                rawHost = authority
+                port = null
+            }
+            ipv6 = false
         }
-        URI(
-            scheme,
-            null,
-            host,
-            uri.port,
-            uri.path.ifEmpty { "/" },
-            uri.query,
-            uri.fragment
-        ).toASCIIString()
+
+        if (rawHost.isBlank()) return null
+        val host = if (ipv6) {
+            "[$rawHost]"
+        } else {
+            IDN.toASCII(rawHost, IDN.USE_STD3_ASCII_RULES).lowercase()
+        }
+        val normalizedAuthority = host + (port?.let { ":$it" } ?: "")
+        val path = uri.rawPath?.ifEmpty { "/" } ?: "/"
+        val query = uri.rawQuery?.let { "?$it" }.orEmpty()
+        val fragment = uri.rawFragment?.let { "#$it" }.orEmpty()
+        URI("$scheme://$normalizedAuthority$path$query$fragment").toASCIIString()
     }.getOrNull()
 
     private fun looksLikeHostOrAddress(value: String): Boolean {
         if (value.equals("localhost", ignoreCase = true)) return true
         if (value.startsWith("[") && value.contains("]")) {
-            return runCatching { URI("https://$value").host != null }.getOrDefault(false)
+            return runCatching { URI("https://$value").rawAuthority != null }
+                .getOrDefault(false)
         }
 
         val authority = value.substringBefore('/')
@@ -76,7 +103,9 @@ class NavigationResolver(
             }
         }
 
-        val asciiHost = runCatching { IDN.toASCII(host) }.getOrNull() ?: return false
+        val asciiHost = runCatching {
+            IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES)
+        }.getOrNull() ?: return false
         return asciiHost.equals("localhost", ignoreCase = true) || asciiHost.contains('.')
     }
 
