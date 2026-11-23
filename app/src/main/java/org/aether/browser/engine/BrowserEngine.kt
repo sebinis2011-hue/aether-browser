@@ -26,6 +26,7 @@ interface BrowserSession {
     val title: String
     val isLoading: Boolean
     val canGoBack: Boolean
+    val canGoForward: Boolean
 
     /** Opaque, engine-owned serialized state. May contain sensitive form data. */
     val serializedState: String?
@@ -33,6 +34,8 @@ interface BrowserSession {
     fun load(url: String)
 
     fun goBack()
+
+    fun goForward()
 
     /** Restores an opaque state produced by this engine implementation. */
     fun restoreState(serializedState: String): Boolean
