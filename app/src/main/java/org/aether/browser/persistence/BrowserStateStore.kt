@@ -90,12 +90,20 @@ class BrowserStateStore(context: Context) {
 
     @Synchronized
     fun removeTab(tabId: Long) {
-        val current = load()
-        val remaining = current.tabs.filterNot { it.id == tabId }
-        saveTabIndex(
-            remaining,
-            current.activeTabId.takeIf { it != tabId }
-        )
+        val ids = preferences.getString(KEY_TAB_IDS, "")
+            .orEmpty()
+            .split(',')
+            .mapNotNull { it.toLongOrNull() }
+            .filterNot { it == tabId }
+        val activeId = preferences.getString(KEY_ACTIVE_TAB_ID, null)
+            ?.toLongOrNull()
+            ?.takeIf(ids::contains)
+
+        preferences.edit()
+            .putString(KEY_TAB_IDS, ids.joinToString(","))
+            .putString(KEY_ACTIVE_TAB_ID, activeId?.toString())
+            .remove(sessionKey(tabId))
+            .apply()
     }
 
     @Synchronized
