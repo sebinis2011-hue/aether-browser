@@ -6,9 +6,8 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 /**
- * Pure address-bar policy. Only HTTP(S) navigation is accepted; all other
- * input is treated as a search query or rejected rather than passed to
- * platform intent handlers.
+ * Pure address-bar policy. Only HTTP(S) navigation is accepted; other
+ * schemes are rejected instead of being passed to platform intent handlers.
  */
 class NavigationResolver(
     private val searchUrl: String = "https://www.google.com/search"
@@ -17,11 +16,12 @@ class NavigationResolver(
         val value = input.trim()
         if (value.isEmpty()) return null
 
-        val schemeMatch = SCHEME_PREFIX.find(value)
-        if (schemeMatch != null) {
-            val scheme = schemeMatch.groupValues[1].lowercase()
-            if (scheme != "http" && scheme != "https") return null
+        val scheme = SCHEME_PREFIX.find(value)?.groupValues?.get(1)?.lowercase()
+        if (scheme == "http" || scheme == "https") {
             return normalizeHttpUrl(value)
+        }
+        if (scheme != null && !isHostWithPort(value)) {
+            return null
         }
 
         if (value.startsWith("//")) {
@@ -41,16 +41,22 @@ class NavigationResolver(
         val scheme = uri.scheme?.lowercase() ?: return null
         if (scheme != "http" && scheme != "https") return null
         if (uri.rawUserInfo != null) return null
-        val host = uri.host ?: return null
-        if (host.isBlank()) return null
+        val originalHost = uri.host ?: return null
+        if (originalHost.isBlank() || uri.port > 65535) return null
+
+        val host = if (originalHost.startsWith("[") && originalHost.endsWith("]")) {
+            originalHost
+        } else {
+            IDN.toASCII(originalHost)
+        }
         URI(
             scheme,
             null,
             host,
             uri.port,
-            uri.rawPath.ifEmpty { "/" },
-            uri.rawQuery,
-            uri.rawFragment
+            uri.path.ifEmpty { "/" },
+            uri.query,
+            uri.fragment
         ).toASCIIString()
     }.getOrNull()
 
@@ -64,13 +70,24 @@ class NavigationResolver(
         val host = authority.substringBefore(':')
         if (host.isBlank()) return false
 
-        val asciiHost = runCatching { IDN.toASCII(host) }.getOrNull() ?: return false
-        if (asciiHost.equals("localhost", ignoreCase = true)) return true
-        if (asciiHost.contains('.')) return true
-
-        return IPV4_PATTERN.matches(host) && host.split('.').all {
-            it.toIntOrNull() in 0..255
+        if (IPV4_PATTERN.matches(host)) {
+            return host.split('.').all { it.toIntOrNull() in 0..255 }
         }
+
+        val asciiHost = runCatching { IDN.toASCII(host) }.getOrNull() ?: return false
+        return asciiHost.equals("localhost", ignoreCase = true) || asciiHost.contains('.')
+    }
+
+    private fun isHostWithPort(value: String): Boolean {
+        val authority = value.substringBefore('/')
+        val colon = authority.lastIndexOf(':')
+        if (colon <= 0 || colon == authority.lastIndex) return false
+        val port = authority.substring(colon + 1).toIntOrNull() ?: return false
+        if (port !in 1..65535) return false
+        val host = authority.substring(0, colon)
+        return host.equals("localhost", ignoreCase = true) ||
+            host.contains('.') ||
+            (host.startsWith("[") && host.endsWith("]"))
     }
 
     private fun search(query: String): String {
