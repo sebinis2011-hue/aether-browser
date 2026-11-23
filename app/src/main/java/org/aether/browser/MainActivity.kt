@@ -190,6 +190,10 @@ class MainActivity : ComponentActivity() {
             onStateChanged = ::onBrowserSessionChanged,
             serializedState = initialState
         )
+        if (!initialState.isNullOrBlank() && session.serializedState == null) {
+            browserStateStore.removeSessionState(id)
+        }
+
         val tab = BrowserTab(id, session)
         tabManager.add(tab)
 
