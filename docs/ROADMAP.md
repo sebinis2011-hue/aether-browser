@@ -14,24 +14,25 @@ This roadmap is provisional. A milestone is complete only when its acceptance cr
 - [x] Create a GeckoRuntime and GeckoSessions.
 - [x] Display GeckoView in the app.
 - [x] Load HTTPS URLs and perform basic address/search input.
-- [x] Implement basic back navigation.
+- [x] Implement back and forward navigation using GeckoSession history state.
 - [x] Implement tab creation, selection, and closing.
+- [x] Add a compact tab overview so open pages are organized in one scrollable list instead of a crowded horizontal strip.
 - [x] Manually validate basic navigation, YouTube playback, and tab switching on a physical device.
 - [ ] Verify runtime/session lifecycle across backgrounding, activity recreation, and process death.
 - [x] Implement version-tagged GeckoSession.SessionState save/restore behind the engine contract.
 - [x] Encrypt local session snapshots with Android Keystore AES-GCM and bind them to tab IDs.
 - [ ] Validate restoration across Activity recreation and system process death on a physical device.
-- [ ] Implement stop, reload, and forward navigation.
+- [ ] Implement stop and reload navigation controls.
 - [ ] Handle navigation errors, external intents, new-window requests, and certificate errors with explicit UX.
 - [ ] Replace the example-domain startup page with a private, local-first new-tab experience. (The current hardening branch uses about:blank as the interim default.)
 
 ## M2 — Core browser architecture
-- [ ] Extract browser coordination and navigation policy from MainActivity into testable application-layer components.
+- [x] Extract browser coordination and navigation policy from MainActivity into testable application-layer components.
 - [ ] Keep BrowserEngine and BrowserSession contracts small and engine-independent.
 - [x] Add a pure Kotlin address-bar resolver with HTTP(S)-only navigation and unsafe-scheme rejection.
 - [ ] Add a configurable search-provider abstraction.
 - [x] Add address-bar resolver unit tests for domains, ports, IDN, IPv6, encoded paths, and unsafe schemes.
-- [ ] Add lifecycle and session-management tests with fake engine/session implementations.
+- [x] Add lifecycle, tab-management, and back/forward navigation tests with fake engine/session implementations.
 - [ ] Add bookmarks and local history with clear-history controls.
 - [ ] Add downloads using Android scoped-storage-compatible APIs.
 - [ ] Add site permission prompts backed by GeckoView's documented permission APIs.
