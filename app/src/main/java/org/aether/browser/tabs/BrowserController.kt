@@ -34,6 +34,7 @@ class BrowserController(
 ) {
     companion object {
         private const val DEFAULT_START_URL = "about:blank"
+        private const val MAX_CACHED_INACTIVE_SESSIONS = 2
     }
 
     private val tabManager = TabManager()
@@ -41,6 +42,8 @@ class BrowserController(
     private var attachedSession: BrowserSession? = null
     private var initialized = false
     private var destroyed = false
+    private val tabAccessOrder = mutableMapOf<Long, Long>()
+    private var accessSequence = 0L
 
     val tabs: List<BrowserTab>
         get() = tabManager.tabs
@@ -99,6 +102,8 @@ class BrowserController(
             tabManager.select(tabId)
         }
 
+        markTabAccess(tabId)
+        trimInactiveSessions()
         saveCurrentState()
         onChanged()
         return true
@@ -213,7 +218,7 @@ class BrowserController(
         val tab = BrowserTab(tabId, session)
         tabManager.add(tab)
 
-        if (select || attachedSession == null) {
+        if (select) {
             selectTab(tab.id)
         }
 
@@ -224,6 +229,26 @@ class BrowserController(
         saveCurrentState()
         onChanged()
         return tab
+    }
+
+    private fun markTabAccess(tabId: Long) {
+        accessSequence += 1
+        tabAccessOrder[tabId] = accessSequence
+    }
+
+    /**
+     * Keep the selected session plus a small LRU cache of recently used
+     * inactive sessions. Older sessions are serialized by GeckoView and then
+     * closed; their BrowserSession wrappers remain available for lazy restore.
+     */
+    private fun trimInactiveSessions() {
+        val inactiveOpenTabs = tabManager.tabs
+            .filter { it.id != tabManager.activeTabId && it.session.isOpen }
+            .sortedBy { tabAccessOrder[it.id] ?: Long.MIN_VALUE }
+
+        inactiveOpenTabs
+            .drop(MAX_CACHED_INACTIVE_SESSIONS)
+            .forEach { it.session.suspendSession() }
     }
 
     private fun onBrowserSessionChanged(session: BrowserSession) {
