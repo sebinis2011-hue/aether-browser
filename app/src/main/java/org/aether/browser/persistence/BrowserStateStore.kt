@@ -70,7 +70,7 @@ class BrowserStateStore(context: Context) {
 
         preferences.all.keys
             .filter { it.startsWith(SESSION_PREFIX) && it !in validKeys }
-            .forEach(editor::remove)
+            .forEach { key -> editor.remove(key) }
 
         editor.apply()
     }
