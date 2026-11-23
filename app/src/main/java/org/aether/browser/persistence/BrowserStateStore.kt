@@ -46,7 +46,7 @@ class BrowserStateStore(context: Context) {
 
         val tabs = ids.map { id ->
             val encrypted = preferences.getString(sessionKey(id), null)
-            val state = encrypted?.let(::decrypt)
+            val state = encrypted?.let { decrypt(it, id) }
             if (encrypted != null && state == null) {
                 preferences.edit().remove(sessionKey(id)).apply()
             }
@@ -75,7 +75,7 @@ class BrowserStateStore(context: Context) {
         tabs.forEach { tab ->
             val state = tab.serializedSessionState
             if (state != null) {
-                encrypt(state)?.let { editor.putString(sessionKey(tab.id), it) }
+                encrypt(state, tab.id)?.let { editor.putString(sessionKey(tab.id), it) }
             }
         }
         editor.apply()
@@ -84,7 +84,7 @@ class BrowserStateStore(context: Context) {
     @Synchronized
     fun saveSessionState(tabId: Long, serializedState: String) {
         if (serializedState.length > MAX_STATE_CHARS) return
-        val encrypted = encrypt(serializedState) ?: return
+        val encrypted = encrypt(serializedState, tabId) ?: return
         preferences.edit().putString(sessionKey(tabId), encrypted).apply()
     }
 
@@ -115,9 +115,10 @@ class BrowserStateStore(context: Context) {
         }
     }
 
-    private fun encrypt(value: String): String? = runCatching {
+    private fun encrypt(value: String, tabId: Long): String? = runCatching {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.updateAAD(tabId.toString().toByteArray(StandardCharsets.UTF_8))
         val ciphertext = cipher.doFinal(value.toByteArray(StandardCharsets.UTF_8))
         val payload = ByteBuffer.allocate(cipher.iv.size + ciphertext.size)
             .put(cipher.iv)
@@ -126,7 +127,7 @@ class BrowserStateStore(context: Context) {
         VERSION_PREFIX + Base64.encodeToString(payload, Base64.NO_WRAP)
     }.getOrNull()
 
-    private fun decrypt(value: String): String? = runCatching {
+    private fun decrypt(value: String, tabId: Long): String? = runCatching {
         require(value.startsWith(VERSION_PREFIX))
         val payload = Base64.decode(value.removePrefix(VERSION_PREFIX), Base64.NO_WRAP)
         require(payload.size > GCM_IV_BYTES)
@@ -140,6 +141,7 @@ class BrowserStateStore(context: Context) {
             getOrCreateKey(),
             GCMParameterSpec(GCM_TAG_BITS, iv)
         )
+        cipher.updateAAD(tabId.toString().toByteArray(StandardCharsets.UTF_8))
         String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
     }.getOrNull()
 
