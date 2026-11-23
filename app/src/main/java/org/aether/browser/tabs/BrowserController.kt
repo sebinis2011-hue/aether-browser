@@ -150,6 +150,14 @@ class BrowserController(
         return true
     }
 
+    fun goForward(): Boolean {
+        if (destroyed) return false
+        val session = activeTab?.session ?: return false
+        if (!session.canGoForward) return false
+        session.goForward()
+        return true
+    }
+
     fun onStart() {
         if (!destroyed) attachedSession?.setVisible(true)
     }
