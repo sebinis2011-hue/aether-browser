@@ -9,8 +9,9 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
-import android.widget.HorizontalScrollView
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -29,7 +30,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var controller: BrowserController
     private lateinit var addressBar: EditText
     private lateinit var backButton: Button
-    private lateinit var tabsStrip: LinearLayout
+    private lateinit var forwardButton: Button
+    private lateinit var tabsCountButton: Button
+    private lateinit var tabOverview: LinearLayout
+    private lateinit var tabOverviewCount: TextView
+    private lateinit var tabList: LinearLayout
     private lateinit var statusText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,12 +93,21 @@ class MainActivity : ComponentActivity() {
         }
 
         backButton = Button(this).apply {
-            text = "←"
+            text = "‹"
             isAllCaps = false
-            textSize = 18f
-            contentDescription = "Volver"
-            setOnClickListener { navigateBack() }
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(48))
+            textSize = 24f
+            contentDescription = "Retroceder una página"
+            setOnClickListener { controller.goBack() }
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(48))
+        }
+
+        forwardButton = Button(this).apply {
+            text = "›"
+            isAllCaps = false
+            textSize = 24f
+            contentDescription = "Avanzar una página"
+            setOnClickListener { controller.goForward() }
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(48))
         }
 
         addressBar = EditText(this).apply {
@@ -121,48 +135,58 @@ class MainActivity : ComponentActivity() {
             text = "Ir"
             isAllCaps = false
             setOnClickListener { navigate(addressBar.text.toString()) }
-            layoutParams = LinearLayout.LayoutParams(dp(52), dp(48))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         }
 
         toolbar.addView(backButton)
+        toolbar.addView(forwardButton)
         toolbar.addView(addressBar)
         toolbar.addView(goButton)
 
         val tabsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), 0, dp(6), 0)
+            setPadding(dp(8), 0, dp(8), 0)
         }
 
-        val tabsScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
+        tabsCountButton = Button(this).apply {
+            text = "Pestañas · 0"
+            isAllCaps = false
+            textSize = 13f
+            contentDescription = "Mostrar todas las pestañas abiertas"
+            setOnClickListener { showTabOverview() }
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
         }
-        tabsStrip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        tabsScroll.addView(tabsStrip)
 
         val newTabButton = Button(this).apply {
             text = "+"
             isAllCaps = false
             textSize = 20f
-            contentDescription = "Nueva pestaña"
+            contentDescription = "Abrir una pestaña nueva"
             setOnClickListener {
                 controller.createTab()
-                addressBar.requestFocus()
+                hideTabOverview()
             }
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(44))
         }
 
-        tabsRow.addView(tabsScroll)
+        tabsRow.addView(tabsCountButton)
         tabsRow.addView(newTabButton)
 
-        browserView.layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            0,
-            1f
+        val contentFrame = FrameLayout(this)
+        browserView.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
+        contentFrame.addView(browserView)
+
+        tabOverview = buildTabOverview()
+        contentFrame.addView(
+            tabOverview,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         )
 
         statusText = TextView(this).apply {
@@ -174,9 +198,109 @@ class MainActivity : ComponentActivity() {
 
         root.addView(toolbar)
         root.addView(tabsRow)
-        root.addView(browserView)
+        root.addView(
+            contentFrame,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
         root.addView(statusText)
         setContentView(root)
+    }
+
+    private fun buildTabOverview(): LinearLayout {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setBackgroundColor(0xFFF4F6F8.toInt())
+            visibility = View.GONE
+            isClickable = true
+            elevation = dp(8).toFloat()
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(12))
+        }
+
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val title = TextView(this).apply {
+            text = "Pestañas abiertas"
+            textSize = 19f
+            setTextColor(0xFF17212B.toInt())
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+
+        tabOverviewCount = TextView(this).apply {
+            text = "0 abiertas"
+            textSize = 12f
+            setTextColor(0xFF5E6B78.toInt())
+        }
+
+        heading.addView(title)
+        heading.addView(tabOverviewCount)
+
+        val doneButton = Button(this).apply {
+            text = "Listo"
+            isAllCaps = false
+            contentDescription = "Cerrar el organizador de pestañas"
+            setOnClickListener { hideTabOverview() }
+        }
+
+        header.addView(heading)
+        header.addView(doneButton)
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+        }
+
+        tabList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        scroll.addView(
+            tabList,
+            ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, dp(10), 0, 0)
+        }
+
+        val addTabButton = Button(this).apply {
+            text = "+ Nueva pestaña"
+            isAllCaps = false
+            setOnClickListener {
+                controller.createTab()
+                hideTabOverview()
+            }
+        }
+        footer.addView(addTabButton)
+
+        panel.addView(header)
+        panel.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+        panel.addView(footer)
+        return panel
     }
 
     private fun navigate(input: String) {
@@ -184,61 +308,96 @@ class MainActivity : ComponentActivity() {
         addressBar.setText(target)
         addressBar.clearFocus()
         hideKeyboard()
+        hideTabOverview()
     }
 
-    private fun navigateBack() {
-        controller.goBack()
+    private fun showTabOverview() {
+        renderTabs()
+        tabOverview.visibility = View.VISIBLE
+    }
+
+    private fun hideTabOverview() {
+        if (::tabOverview.isInitialized) {
+            tabOverview.visibility = View.GONE
+        }
     }
 
     private fun refreshBrowserUi() {
-        if (!::tabsStrip.isInitialized || isDestroyed) return
+        if (!::tabList.isInitialized || isDestroyed) return
         renderTabs()
         updateActiveTabUi()
     }
 
     private fun renderTabs() {
-        tabsStrip.removeAllViews()
+        val tabs = controller.tabs
+        val count = tabs.size
+        tabsCountButton.text = "Pestañas · $count"
+        tabsCountButton.contentDescription = "Mostrar $count pestañas abiertas"
+        tabOverviewCount.text =
+            if (count == 1) "1 pestaña abierta" else "$count pestañas abiertas"
+        tabList.removeAllViews()
 
-        controller.tabs.forEachIndexed { index, tab ->
-            val tabItem = LinearLayout(this).apply {
+        tabs.forEachIndexed { index, tab ->
+            val isActive = tab.id == controller.activeTabId
+            val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(8), dp(10))
+                setBackgroundColor(
+                    if (isActive) 0xFFE2ECF8.toInt() else 0xFFFFFFFF.toInt()
+                )
+                contentDescription = "Pestaña ${index + 1}: ${tabLabel(tab)}"
             }
 
-            val selectButton = Button(this).apply {
-                text = (index + 1).toString() + " · " + tabLabel(tab)
-                isAllCaps = false
-                textSize = 11f
-                isSelected = tab.id == controller.activeTabId
-                alpha = if (isSelected) 1f else 0.78f
-                contentDescription = "Cambiar a pestaña " + (index + 1)
-                setPadding(dp(8), 0, dp(8), 0)
-                setOnClickListener { controller.selectTab(tab.id) }
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dp(42)
-                )
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, dp(8), 0)
+                layoutParams = LinearLayout.LayoutParams(0, dp(64), 1f)
             }
+
+            val name = TextView(this).apply {
+                text = (if (isActive) "ACTIVA · " else "") + tabLabel(tab)
+                textSize = 14f
+                setTextColor(0xFF17212B.toInt())
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+
+            val url = TextView(this).apply {
+                text = tab.session.url.ifBlank { "Nueva pestaña" }
+                textSize = 11f
+                setTextColor(0xFF5E6B78.toInt())
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+
+            details.addView(name)
+            details.addView(url)
 
             val closeButton = Button(this).apply {
                 text = "×"
                 isAllCaps = false
-                textSize = 14f
-                contentDescription = "Cerrar pestaña " + (index + 1)
-                setPadding(0, 0, 0, 0)
+                textSize = 20f
+                contentDescription = "Cerrar pestaña ${index + 1}"
                 setOnClickListener { controller.closeTab(tab.id) }
-                layoutParams = LinearLayout.LayoutParams(dp(36), dp(42))
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(48))
             }
 
-            tabItem.addView(selectButton)
-            tabItem.addView(closeButton)
-            tabsStrip.addView(
-                tabItem,
+            card.addView(details)
+            card.addView(closeButton)
+            card.setOnClickListener {
+                controller.selectTab(tab.id)
+                hideTabOverview()
+            }
+
+            tabList.addView(
+                card,
                 LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dp(44)
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    marginEnd = dp(4)
+                    bottomMargin = dp(8)
                 }
             )
         }
@@ -247,19 +406,20 @@ class MainActivity : ComponentActivity() {
     private fun tabLabel(tab: BrowserTab): String {
         val title = tab.session.title.trim()
         if (title.isNotEmpty() && title != "Nueva pestaña") {
-            return title.take(16)
+            return title.take(48)
         }
 
         val host = runCatching {
             android.net.Uri.parse(tab.session.url).host
         }.getOrNull()
-        return host?.take(16) ?: "Nueva"
+        return host?.take(48) ?: "Nueva pestaña"
     }
 
     private fun updateActiveTabUi() {
         val active = controller.activeTab
         if (active == null) {
             backButton.isEnabled = false
+            forwardButton.isEnabled = false
             statusText.text = "Aether"
             if (!addressBar.hasFocus()) addressBar.setText("")
             return
@@ -273,10 +433,11 @@ class MainActivity : ComponentActivity() {
         }
 
         backButton.isEnabled = active.session.canGoBack
+        forwardButton.isEnabled = active.session.canGoForward
         statusText.text = if (active.session.isLoading) {
             "Cargando…"
         } else {
-            "Aether · " + controller.tabCount + " pestaña(s)"
+            "Aether · ${controller.tabCount} pestaña(s)"
         }
     }
 
@@ -288,7 +449,9 @@ class MainActivity : ComponentActivity() {
     private fun registerBackNavigation() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (!controller.goBack()) {
+                if (tabOverview.visibility == View.VISIBLE) {
+                    hideTabOverview()
+                } else if (!controller.goBack()) {
                     finish()
                 }
             }
