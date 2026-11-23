@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val STATE_TAB_URLS = "aether.tab_urls"
         private const val STATE_ACTIVE_TAB_INDEX = "aether.active_tab_index"
-        private const val DEFAULT_START_URL = "https://example.com"
+        private const val DEFAULT_START_URL = "about:blank"
         private val IPV4_PATTERN = Regex("""^\d{1,3}(\.\d{1,3}){3}(:\d+)?(/.*)?$""")
     }
 
