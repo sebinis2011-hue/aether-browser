@@ -104,3 +104,26 @@ No GeckoView version bump, session persistence implementation, extension install
 ## Acceptance gate for the next hardening phase
 
 Do not proceed to AOKO Aozaki, an extension marketplace, or a second rendering engine until session state survives Activity recreation and system process death; engine lifecycle tests pass; navigation and permission behavior is explicit; GeckoView is on a reviewed, maintained release; lint, unit tests, and APK build pass; the candidate APK passes physical-device regression checks; and startup, memory, and tab-switch baselines are recorded.
+
+## Second hardening pass — implementation added
+
+The following changes were made on `hardening/foundation-baseline` after the initial source review:
+
+- Added opaque save/restore/flush operations to the internal `BrowserSession` contract.
+- Implemented GeckoView `ProgressDelegate.onSessionStateChange`, `SessionState.toString/fromString`, and `flushSessionState()` integration. The snapshot format is tagged with the pinned GeckoView artifact version so a future engine upgrade does not blindly deserialize a snapshot from another engine version.
+- Added local tab/session metadata persistence. Session snapshots are encrypted with AES-GCM using a non-exportable key managed by Android Keystore; the tab ID is authenticated as additional data. The serialized state is bounded to one million characters.
+- Restore attempts reject malformed, unrecognized, or incompatible snapshots and discard the invalid snapshot instead of treating it as trusted state.
+- Flushes session state when the Activity stops and before instance-state saving. The latest delivered snapshot is persisted; this remains best-effort because Android may terminate the process without a shutdown callback.
+- Added a pure Kotlin address-bar resolver. It accepts HTTP(S), defaults host-like input to HTTPS, handles IDN and IPv6 literals, preserves raw encoded paths, encodes search queries, rejects non-HTTP schemes, and rejects URLs containing user-info credentials.
+- Added unit tests for address parsing, unsafe schemes, IDN, IPv6, ports, encoded paths, and malformed IPv4 input.
+
+### Remaining verification
+
+- GitHub Actions must pass lint, unit tests, and APK assembly on the final commit.
+- Install the candidate APK on a physical Android device and test: open multiple tabs, navigate in each, switch tabs, close tabs, background/foreground, rotate the device, and force-stop/relaunch.
+- Confirm each restored tab recovers back/forward history and scroll position where GeckoView provides it.
+- Confirm an intentionally corrupted or version-mismatched snapshot is discarded safely.
+- Inspect the app's private preferences to verify session snapshots are ciphertext and not plaintext. Do not publish real browsing data or screenshots containing private form values.
+- Measure cold start and memory before deciding whether to add lazy restoration or a tab-discard policy.
+
+The new implementation is not yet considered device-validated. The previous known-good APK and `bootstrap/project-foundation` branch remain unchanged.
