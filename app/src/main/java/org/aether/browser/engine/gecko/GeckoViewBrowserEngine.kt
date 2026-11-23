@@ -61,6 +61,10 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
                 browserSession.updateCanGoBack(canGoBack)
             }
+
+            override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
+                browserSession.updateCanGoForward(canGoForward)
+            }
         })
 
         nativeSession.setProgressDelegate(object : GeckoSession.ProgressDelegate {
@@ -131,6 +135,9 @@ private class GeckoBrowserSession(
     override var canGoBack: Boolean = false
         private set
 
+    override var canGoForward: Boolean = false
+        private set
+
     override var serializedState: String? = null
         private set
 
@@ -143,6 +150,12 @@ private class GeckoBrowserSession(
     override fun goBack() {
         if (nativeSession.isOpen && canGoBack) {
             nativeSession.goBack()
+        }
+    }
+
+    override fun goForward() {
+        if (nativeSession.isOpen && canGoForward) {
+            nativeSession.goForward()
         }
     }
 
@@ -194,6 +207,11 @@ private class GeckoBrowserSession(
 
     fun updateCanGoBack(value: Boolean) {
         canGoBack = value
+        onStateChanged(this)
+    }
+
+    fun updateCanGoForward(value: Boolean) {
+        canGoForward = value
         onStateChanged(this)
     }
 
