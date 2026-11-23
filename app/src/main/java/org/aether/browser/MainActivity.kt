@@ -1,7 +1,6 @@
 package org.aether.browser
 
 import android.content.Context
-import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -18,22 +17,24 @@ import androidx.activity.OnBackPressedCallback
 import org.aether.browser.engine.BrowserEngine
 import org.aether.browser.engine.BrowserSession
 import org.aether.browser.engine.gecko.GeckoViewBrowserEngine
+import org.aether.browser.navigation.NavigationResolver
+import org.aether.browser.persistence.BrowserStateStore
+import org.aether.browser.persistence.SavedTabState
 import org.aether.browser.tabs.BrowserTab
 import org.aether.browser.tabs.TabManager
 
 class MainActivity : ComponentActivity() {
     companion object {
-        private const val STATE_TAB_URLS = "aether.tab_urls"
-        private const val STATE_ACTIVE_TAB_INDEX = "aether.active_tab_index"
         private const val DEFAULT_START_URL = "about:blank"
-        private val IPV4_PATTERN = Regex("""^\d{1,3}(\.\d{1,3}){3}(:\d+)?(/.*)?$""")
     }
 
     private val tabManager = TabManager()
+    private val navigationResolver = NavigationResolver()
     private var nextTabId = 1L
     private var attachedSession: BrowserSession? = null
 
     private lateinit var browserEngine: BrowserEngine
+    private lateinit var browserStateStore: BrowserStateStore
     private lateinit var browserView: View
     private lateinit var addressBar: EditText
     private lateinit var backButton: Button
@@ -43,12 +44,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        browserStateStore = BrowserStateStore(applicationContext)
         browserEngine = GeckoViewBrowserEngine(applicationContext)
         browserView = browserEngine.createView(this)
 
         buildBrowserUi()
         registerBackNavigation()
-        restoreTabs(savedInstanceState)
+        restoreTabs()
     }
 
     private fun buildBrowserUi() {
@@ -155,29 +157,40 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
     }
 
-    private fun restoreTabs(savedInstanceState: Bundle?) {
-        val savedUrls = savedInstanceState?.getStringArrayList(STATE_TAB_URLS)
-        if (savedUrls.isNullOrEmpty()) {
+    private fun restoreTabs() {
+        val saved = browserStateStore.load()
+        if (saved.tabs.isEmpty()) {
             createTab(DEFAULT_START_URL)
             return
         }
 
-        savedUrls.forEach { savedUrl ->
-            createTab(initialUrl = savedUrl, select = false)
+        saved.tabs.forEach { tab ->
+            createTab(
+                initialState = tab.serializedSessionState,
+                tabId = tab.id,
+                select = false
+            )
         }
 
-        val activeIndex = savedInstanceState
-            .getInt(STATE_ACTIVE_TAB_INDEX, 0)
-            .coerceIn(0, tabManager.tabs.lastIndex)
-        tabManager.tabs.getOrNull(activeIndex)?.let { showTab(it.id) }
+        val activeId = saved.activeTabId ?: tabManager.tabs.firstOrNull()?.id
+        activeId?.let(::showTab)
+        saveCurrentState()
     }
 
     private fun createTab(
         initialUrl: String? = null,
+        initialState: String? = null,
+        tabId: Long? = null,
         select: Boolean = true
     ): BrowserTab {
-        val session = browserEngine.createSession(::onBrowserSessionChanged)
-        val tab = BrowserTab(nextTabId++, session)
+        val id = tabId ?: nextTabId++
+        nextTabId = maxOf(nextTabId, id + 1)
+
+        val session = browserEngine.createSession(
+            onStateChanged = ::onBrowserSessionChanged,
+            serializedState = initialState
+        )
+        val tab = BrowserTab(id, session)
         tabManager.add(tab)
 
         if (select || attachedSession == null) {
@@ -190,6 +203,7 @@ class MainActivity : ComponentActivity() {
 
         renderTabs()
         updateActiveTabUi()
+        saveCurrentState()
         return tab
     }
 
@@ -199,6 +213,7 @@ class MainActivity : ComponentActivity() {
             tabManager.select(tabId)
             renderTabs()
             updateActiveTabUi()
+            saveCurrentState()
             return
         }
 
@@ -212,6 +227,7 @@ class MainActivity : ComponentActivity() {
 
         renderTabs()
         updateActiveTabUi()
+        saveCurrentState()
     }
 
     private fun closeTab(tabId: Long) {
@@ -225,6 +241,7 @@ class MainActivity : ComponentActivity() {
 
         val result = tabManager.close(tabId) ?: return
         result.closedTab.session.close()
+        browserStateStore.removeTab(tabId)
 
         if (wasDisplayed) {
             val replacement = result.activeTab
@@ -236,49 +253,17 @@ class MainActivity : ComponentActivity() {
         } else {
             renderTabs()
             updateActiveTabUi()
+            saveCurrentState()
         }
     }
 
     private fun navigate(input: String) {
-        val target = resolveInput(input) ?: return
+        val target = navigationResolver.resolve(input) ?: return
         val activeTab = tabManager.activeTab() ?: createTab()
         addressBar.setText(target)
         addressBar.clearFocus()
         hideKeyboard()
         activeTab.session.load(target)
-    }
-
-    private fun resolveInput(input: String): String? {
-        val value = input.trim()
-        if (value.isEmpty()) return null
-
-        if (
-            value.startsWith("https://", ignoreCase = true) ||
-            value.startsWith("http://", ignoreCase = true)
-        ) {
-            return value
-        }
-
-        if (value.startsWith("//")) {
-            return "https:" + value
-        }
-
-        val hasWhitespace = value.any { it.isWhitespace() }
-        val looksLikeAddress = !hasWhitespace && (
-            value.contains('.') ||
-                value.startsWith("localhost", ignoreCase = true) ||
-                IPV4_PATTERN.matches(value)
-            )
-
-        if (looksLikeAddress) {
-            return "https://" + value
-        }
-
-        return Uri.parse("https://www.google.com/search")
-            .buildUpon()
-            .appendQueryParameter("q", value)
-            .build()
-            .toString()
     }
 
     private fun navigateBack() {
@@ -290,12 +275,23 @@ class MainActivity : ComponentActivity() {
 
     private fun onBrowserSessionChanged(session: BrowserSession) {
         runOnUiThread {
-            if (tabManager.findBySession(session) == null) return@runOnUiThread
+            val tab = tabManager.findBySession(session) ?: return@runOnUiThread
+            session.serializedState?.let { state ->
+                browserStateStore.saveSessionState(tab.id, state)
+            }
             renderTabs()
             if (tabManager.activeTab()?.session === session) {
                 updateActiveTabUi()
             }
         }
+    }
+
+    private fun saveCurrentState() {
+        if (!::browserStateStore.isInitialized) return
+        val savedTabs = tabManager.tabs.map { tab ->
+            SavedTabState(tab.id, tab.session.serializedState)
+        }
+        browserStateStore.saveTabIndex(savedTabs, tabManager.activeTabId)
     }
 
     private fun renderTabs() {
@@ -353,7 +349,7 @@ class MainActivity : ComponentActivity() {
             return title.take(16)
         }
 
-        val host = runCatching { Uri.parse(tab.session.url).host }.getOrNull()
+        val host = runCatching { android.net.Uri.parse(tab.session.url).host }.getOrNull()
         return host?.take(16) ?: "Nueva"
     }
 
@@ -399,13 +395,21 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    override fun onStart() {
+        super.onStart()
+        attachedSession?.setVisible(true)
+    }
+
+    override fun onStop() {
+        tabManager.tabs.forEach { it.session.flushState() }
+        attachedSession?.setVisible(false)
+        saveCurrentState()
+        super.onStop()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
-        val tabs = tabManager.tabs
-        outState.putStringArrayList(
-            STATE_TAB_URLS,
-            ArrayList(tabs.map { it.session.url })
-        )
-        outState.putInt(STATE_ACTIVE_TAB_INDEX, tabManager.activeIndex())
+        tabManager.tabs.forEach { it.session.flushState() }
+        saveCurrentState()
         super.onSaveInstanceState(outState)
     }
 
@@ -422,5 +426,4 @@ class MainActivity : ComponentActivity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
-
 }
