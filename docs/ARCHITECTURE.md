@@ -29,11 +29,11 @@ Android application
     └── GeckoView
 ```
 
-The core contracts and GeckoView adapter now exist in the Android source. History, bookmarks, permissions UI, and downloads remain future work.
+The core contracts, GeckoView adapter, encrypted session persistence, and a pure address-bar resolver now exist in the Android source. History, bookmarks, permissions UI, and downloads remain future work.
 
 ## 3. Engine abstraction
 
-The UI and tab model depend on the internal `BrowserEngine` and `BrowserSession` contracts rather than GeckoView classes. The current contract covers view creation, session creation, attachment/detachment, URL loading, back navigation, visibility, and session closure.
+The UI and tab model depend on the internal `BrowserEngine` and `BrowserSession` contracts rather than GeckoView classes. The current contract covers view creation, session creation, attachment/detachment, URL loading, back navigation, visibility, session closure, and opaque session-state save/restore/flush operations. The UI never parses GeckoView's serialized state.
 
 GeckoView is the only engine in the MVP. Its implementation lives behind `GeckoViewBrowserEngine`. A second engine is a future research item, not a current implementation requirement. The abstraction should stay small and must not become a premature plugin framework.
 
@@ -41,13 +41,13 @@ GeckoView is the only engine in the MVP. Its implementation lives behind `GeckoV
 
 Aether owns tab concepts; GeckoView does not provide the browser's tab UI or tab-order model. Each Aether tab owns a separate `BrowserSession`, implemented by one `GeckoSession` in the current adapter.
 
-The engine adapter attaches the selected session to the single `GeckoView` and releases it when switching tabs. Hidden sessions are marked inactive; closing a tab closes its underlying session. `TabManager` owns ordering and active-tab selection independently of Android Views and GeckoView.
+The engine adapter attaches the selected session to the single `GeckoView` and releases it when switching tabs. Hidden sessions are marked inactive; closing a tab closes its underlying session. `TabManager` owns ordering and active-tab selection independently of Android Views and GeckoView. The runtime is process-scoped; sessions are tab-scoped.
 
-The MVP saves each tab's last known URL and the active tab index for Activity-state restoration. Full `GeckoSession.SessionState` serialization and restoration is a separate task.
+Each Gecko session publishes opaque serialized state through `ProgressDelegate.onSessionStateChange`. The adapter prefixes snapshots with its GeckoView artifact version so state is not blindly restored after an engine upgrade. Snapshots are encrypted using an AES-GCM key held by Android Keystore, bound to the tab ID as authenticated additional data, and stored in private app preferences. Only the small tab index and active-tab ID are stored as plaintext metadata. The app flushes session state when stopping and before saving Activity state. This is best-effort persistence: abrupt process termination can still lose changes not yet delivered by GeckoView. An incompatible or corrupt snapshot is discarded rather than trusted.
 
 ## 5. Android UI
 
-The browser chrome currently uses native Android Views to keep the MVP small. It contains an address/search field, back button, horizontal tab strip, close controls, new-tab control, browser surface, and a minimal loading/status label.
+The browser chrome currently uses native Android Views to keep the MVP small. It contains an address/search field, back button, horizontal tab strip, close controls, new-tab control, browser surface, and a minimal loading/status label. Address-bar parsing lives in a pure Kotlin `NavigationResolver`; only HTTP and HTTPS schemes are accepted, unsafe schemes and credential-bearing URLs are rejected, domains default to HTTPS, and other text is encoded as a search query. Google remains the current fixed search provider.
 
 ## 6. GeckoView integration
 
@@ -76,7 +76,7 @@ Do not ship a modified or repackaged extension until its license and update mode
 
 ## 8. Data and storage
 
-Keep browsing data local by default. Separate history, bookmarks, settings, and session state. Define explicit clear-data operations. Cookies and site storage remain under Gecko's supported profile/storage mechanisms; do not invent a parallel cookie store.
+Keep browsing data local by default. Separate history, bookmarks, settings, and session state. Session snapshots may contain form data and therefore are encrypted at rest with Android Keystore AES-GCM; the tab IDs and active-tab ID are non-sensitive metadata. The session-state format is version-tagged and bounded. A future clear-browsing-data UI must remove snapshots and rotate/delete the encryption key. Cookies and site storage remain under Gecko's supported profile/storage mechanisms; do not invent a parallel cookie store.
 
 No account, synchronization service, or cloud backup is part of the MVP.
 
