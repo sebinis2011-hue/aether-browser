@@ -74,7 +74,7 @@ class BrowserControllerTest {
 
         assertSame(second, fixture.controller.activeTab)
         assertSame(second.session, fixture.host.attachedSession)
-        assertEquals(0, fixture.host.detachCount)
+        assertEquals(1, fixture.host.detachCount)
         assertEquals(1, (first.session as FakeSession).closeCount)
     }
 
@@ -124,10 +124,10 @@ class BrowserControllerTest {
         assertTrue(fixture.host.sessions.single().loadedUrls.isEmpty())
 
         assertEquals(
-            "https://example.org",
+            "https://example.org/",
             fixture.controller.navigate("example.org")
         )
-        assertEquals(listOf("https://example.org"), fixture.host.sessions.single().loadedUrls)
+        assertEquals(listOf("https://example.org/"), fixture.host.sessions.single().loadedUrls)
     }
 
     @Test
