@@ -324,17 +324,24 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshBrowserUi() {
         if (!::tabList.isInitialized || isDestroyed) return
-        renderTabs()
+        updateTabCountUi()
+        // GeckoView can emit frequent progress/navigation callbacks. Do not
+        // rebuild every tab row while the overview is hidden.
+        if (tabOverview.visibility == View.VISIBLE) renderTabs()
         updateActiveTabUi()
     }
 
-    private fun renderTabs() {
-        val tabs = controller.tabs
-        val count = tabs.size
+    private fun updateTabCountUi() {
+        val count = controller.tabCount
         tabsCountButton.text = "Pestañas · $count"
         tabsCountButton.contentDescription = "Mostrar $count pestañas abiertas"
         tabOverviewCount.text =
             if (count == 1) "1 pestaña abierta" else "$count pestañas abiertas"
+    }
+
+    private fun renderTabs() {
+        val tabs = controller.tabs
+        updateTabCountUi()
         tabList.removeAllViews()
 
         tabs.forEachIndexed { index, tab ->
@@ -427,9 +434,10 @@ class MainActivity : ComponentActivity() {
 
         if (!addressBar.hasFocus()) {
             val currentUrl = active.session.url
-            addressBar.setText(
-                if (currentUrl == "about:blank") "" else currentUrl
-            )
+            val displayUrl = if (currentUrl == "about:blank") "" else currentUrl
+            if (addressBar.text.toString() != displayUrl) {
+                addressBar.setText(displayUrl)
+            }
         }
 
         backButton.isEnabled = active.session.canGoBack
