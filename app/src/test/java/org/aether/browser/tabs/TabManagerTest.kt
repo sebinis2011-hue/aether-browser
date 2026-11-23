@@ -82,10 +82,12 @@ class TabManagerTest {
         override val title: String = "Nueva pestaña"
         override val isLoading: Boolean = false
         override val canGoBack: Boolean = false
+        override val canGoForward: Boolean = false
         override val serializedState: String? = null
 
         override fun load(url: String) = Unit
         override fun goBack() = Unit
+        override fun goForward() = Unit
         override fun restoreState(serializedState: String) = false
         override fun flushState() = Unit
         override fun setVisible(visible: Boolean) = Unit
