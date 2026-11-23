@@ -149,6 +149,7 @@ class BrowserControllerTest {
         val fixture = Fixture()
         fixture.controller.initialize()
         val first = fixture.host.sessions.single()
+        val firstTabId = fixture.controller.activeTab!!.id
         val second = fixture.controller.createTab()
 
         fixture.controller.destroy()
@@ -157,7 +158,7 @@ class BrowserControllerTest {
         assertEquals(1, first.closeCount)
         assertEquals(1, (second.session as FakeSession).closeCount)
         assertNull(fixture.controller.navigate("https://example.org"))
-        assertFalse(fixture.controller.selectTab(first.id))
+        assertFalse(fixture.controller.selectTab(firstTabId))
     }
 
     @Test
