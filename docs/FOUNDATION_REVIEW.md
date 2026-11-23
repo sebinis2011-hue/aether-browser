@@ -19,7 +19,7 @@ The project is a functioning early MVP, not yet a hardened browser. The next eng
 
 The app currently pins `org.mozilla.geckoview:geckoview:152.0.20260713164047`. Mozilla Maven metadata and the official Maven POM confirm that a later release artifact exists: `org.mozilla.geckoview:geckoview:160.0.20261116130455`.
 
-The newer POM is from Mozilla's `mozilla-release` source repository and declares Kotlin standard library 2.4.21. The app currently uses Kotlin Gradle plugin 2.3.21. This is not a safe one-line dependency bump: Kotlin and Android Gradle Plugin compatibility must be checked, and the candidate must compile and pass device regression tests.
+The newer POM is from Mozilla's `mozilla-release` source repository. The app currently uses Android Gradle Plugin 8.13.2, Gradle 8.13, and Kotlin Android plugin 2.3.21. The research did not identify an official GeckoView Kotlin compiler minimum-version matrix; a newer Kotlin standard library declaration alone does not prove compiler incompatibility. This is not a safe one-line dependency bump: inspect the exact POM and transitive graph, verify the intervening GeckoView changelog, and compile/test the candidate before device regression tests.
 
 Mozilla published MFSA 2026-125 for Firefox 160 on November 10 and MFSA 2026-130 for Firefox 160.0.1 on November 17; both advisories include high-impact issues. These advisories are for Firefox, not proof that every listed issue affects GeckoView. Mozilla's GeckoView guidance explains that most, but not all, Firefox vulnerabilities may affect GeckoView and recommends keeping the embedded engine current.
 
