@@ -1,47 +1,59 @@
 # Aether Browser — Roadmap
 
-This roadmap is provisional. A milestone is complete only when its acceptance criteria are demonstrated.
+This roadmap is provisional. A milestone is complete only when its acceptance criteria are demonstrated on CI and, where relevant, on a physical Android device.
 
-## M0 — Repository and technical validation
+## M0 — Repository and build foundation
 - [x] Create private GitHub repository.
-- [x] Add initial engineering and privacy documents.
-- [ ] Initialize Android Gradle project and wrapper.
-- [ ] Select and pin a GeckoView release after checking current compatibility.
-- [ ] Confirm the build can run in GitHub Actions.
-- [ ] Validate that the generated APK installs on the target ARM64 phone.
+- [x] Add engineering, architecture, and privacy documents.
+- [x] Initialize Android Gradle project and pin the build toolchain.
+- [x] Pin a GeckoView artifact and build against it.
+- [x] Run lint, unit tests, and debug APK assembly in GitHub Actions.
+- [x] Install and launch the debug APK on a physical ARM64 Android device.
 
-## M1 — GeckoView proof of concept
-- [ ] Create GeckoRuntime and GeckoSession with correct lifecycle.
-- [ ] Display GeckoView in the app.
-- [ ] Load HTTPS URLs.
-- [ ] Implement address entry, stop, reload, back, and forward.
-- [ ] Handle navigation and errors without exposing sensitive data in logs.
+## M1 — GeckoView navigation and tab MVP
+- [x] Create a GeckoRuntime and GeckoSessions.
+- [x] Display GeckoView in the app.
+- [x] Load HTTPS URLs and perform basic address/search input.
+- [x] Implement basic back navigation.
+- [x] Implement tab creation, selection, and closing.
+- [x] Manually validate basic navigation, YouTube playback, and tab switching on a physical device.
+- [ ] Verify runtime/session lifecycle across backgrounding, activity recreation, and process death.
+- [ ] Save and restore full GeckoSession.SessionState, not only the last URL.
+- [ ] Implement stop, reload, and forward navigation.
+- [ ] Handle navigation errors, external intents, new-window requests, and certificate errors with explicit UX.
+- [ ] Replace the example-domain startup page with a private, local-first new-tab experience. (The current hardening branch uses about:blank as the interim default.)
 
-## M2 — Browser essentials
-- [ ] Tabs and session lifecycle.
-- [ ] Bookmarks.
-- [ ] Local history with clear-history control.
-- [ ] Downloads with Android scoped-storage-compatible handling.
-- [ ] Site permission prompts.
+## M2 — Core browser architecture
+- [ ] Extract browser coordination and navigation policy from MainActivity into testable application-layer components.
+- [ ] Keep BrowserEngine and BrowserSession contracts small and engine-independent.
+- [ ] Add robust URL parsing and a configurable search-provider abstraction.
+- [ ] Add lifecycle and session-management tests with fake engine/session implementations.
+- [ ] Add bookmarks and local history with clear-history controls.
+- [ ] Add downloads using Android scoped-storage-compatible APIs.
+- [ ] Add site permission prompts backed by GeckoView's documented permission APIs.
 
-## M3 — Privacy controls
-- [ ] Verify no app telemetry or analytics.
-- [ ] Private browsing behavior and tests.
-- [ ] Clear browsing data.
-- [ ] Secure defaults for mixed content, certificates, and permissions.
-- [ ] Document DNS, fingerprinting, and network limitations.
+## M3 — Privacy and security controls
+- [ ] Verify that the app emits no telemetry or analytics traffic.
+- [ ] Define and test private-browsing behavior.
+- [ ] Implement clear-browsing-data controls.
+- [ ] Review mixed content, TLS/certificate handling, permissions, and safe browsing defaults.
+- [ ] Document DNS, fingerprinting, IP-address, and network-level limitations.
+- [ ] Add dependency inventory, provenance checks, and a repeatable dependency-update process.
+- [ ] Evaluate the current GeckoView pin against the latest stable release and Mozilla security advisories; update only after CI and physical-device regression testing.
 
-## M4 — Extension/content-blocking validation
-- [ ] Run uBlock Origin compatibility spike against the pinned GeckoView build.
-- [ ] Record supported APIs, limitations, and test cases.
-- [ ] Validate extension provenance, signatures/integrity, update process, and license.
-- [ ] Measure startup, memory, and page-load impact.
+## M4 — Performance and extension/content-blocking validation
+- [ ] Measure startup time, memory use, and tab-switch latency on a physical ARM64 device.
+- [ ] Measure memory growth with multiple background tabs and define a tab-discard policy if needed.
+- [ ] Run a uBlock Origin compatibility spike against the selected GeckoView release.
+- [ ] Record supported WebExtension APIs, limitations, and reproducible test cases.
+- [ ] Validate extension provenance, integrity, update process, permissions, and license.
+- [ ] Measure content-blocking impact on startup, memory, and page loading.
 
 ## M5 — Release preparation
 - [ ] Accessibility and localization review.
-- [ ] Dependency/license inventory.
-- [ ] Security review.
-- [ ] Reproducible release build and signing procedure.
+- [ ] Dependency and license inventory.
+- [ ] Security review and privacy verification.
+- [ ] Reproducible release build and secure signing procedure.
 - [ ] User-facing privacy documentation.
 
 ## Non-goals for MVP
@@ -50,3 +62,6 @@ This roadmap is provisional. A milestone is complete only when its acceptance cr
 - AI assistant built into the browser.
 - Extension marketplace.
 - Custom proxy/VPN or Tor functionality.
+- AOKO Aozaki extension framework.
+
+AOKO Aozaki remains a later architectural project. It must not be used to expand the MVP before the browser core, session lifecycle, security behavior, and performance are stable.
