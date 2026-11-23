@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import org.aether.browser.engine.BrowserEngine
 import org.aether.browser.engine.BrowserSession
 import org.aether.browser.engine.gecko.GeckoViewBrowserEngine
 import org.aether.browser.tabs.BrowserTab
@@ -25,13 +26,14 @@ class MainActivity : ComponentActivity() {
         private const val STATE_TAB_URLS = "aether.tab_urls"
         private const val STATE_ACTIVE_TAB_INDEX = "aether.active_tab_index"
         private const val DEFAULT_START_URL = "https://example.com"
+        private val IPV4_PATTERN = Regex("""^\d{1,3}(\.\d{1,3}){3}(:\d+)?(/.*)?$""")
     }
 
     private val tabManager = TabManager()
     private var nextTabId = 1L
     private var attachedSession: BrowserSession? = null
 
-    private lateinit var browserEngine: GeckoViewBrowserEngine
+    private lateinit var browserEngine: BrowserEngine
     private lateinit var browserView: View
     private lateinit var addressBar: EditText
     private lateinit var backButton: Button
@@ -421,9 +423,4 @@ class MainActivity : ComponentActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    private companion object UrlPatterns {
-        val IPV4_PATTERN = Regex(
-            "^\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?(/.*)?$"
-        )
-    }
 }
