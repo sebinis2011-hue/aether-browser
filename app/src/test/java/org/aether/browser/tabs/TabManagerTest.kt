@@ -83,6 +83,7 @@ class TabManagerTest {
         override val isLoading: Boolean = false
         override val canGoBack: Boolean = false
         override val canGoForward: Boolean = false
+        override val isOpen: Boolean = false
         override val serializedState: String? = null
 
         override fun load(url: String) = Unit
@@ -91,6 +92,7 @@ class TabManagerTest {
         override fun restoreState(serializedState: String) = false
         override fun flushState() = Unit
         override fun setVisible(visible: Boolean) = Unit
+        override fun suspendSession() = Unit
         override fun close() = Unit
     }
 }
