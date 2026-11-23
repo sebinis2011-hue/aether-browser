@@ -141,6 +141,35 @@ class BrowserControllerTest {
     }
 
     @Test
+    fun backNavigationDelegatesOnlyWhenTheSessionHasBackHistory() {
+        val fixture = Fixture()
+        fixture.controller.initialize()
+        val session = fixture.host.sessions.single()
+
+        session.setNavigationCapabilities(canGoBack = false, canGoForward = false)
+        assertFalse(fixture.controller.goBack())
+        assertEquals(0, session.goBackCount)
+
+        session.setNavigationCapabilities(canGoBack = true, canGoForward = false)
+        assertTrue(fixture.controller.goBack())
+        assertEquals(1, session.goBackCount)
+    }
+
+    @Test
+    fun forwardNavigationDelegatesOnlyWhenTheSessionHasForwardHistory() {
+        val fixture = Fixture()
+        fixture.controller.initialize()
+        val session = fixture.host.sessions.single()
+
+        assertFalse(fixture.controller.goForward())
+        assertEquals(0, session.goForwardCount)
+
+        session.setNavigationCapabilities(canGoBack = true, canGoForward = true)
+        assertTrue(fixture.controller.goForward())
+        assertEquals(1, session.goForwardCount)
+    }
+
+    @Test
     fun stopFlushesSessionsAndStartReactivatesTheDisplayedSession() {
         val fixture = Fixture()
         fixture.controller.initialize()
@@ -279,6 +308,8 @@ class BrowserControllerTest {
             private set
         override var canGoBack: Boolean = true
             private set
+        override var canGoForward: Boolean = false
+            private set
         override var serializedState: String? = initialState
             private set
         val loadedUrls = mutableListOf<String>()
@@ -290,6 +321,8 @@ class BrowserControllerTest {
             private set
         var goBackCount = 0
             private set
+        var goForwardCount = 0
+            private set
 
         override fun load(url: String) {
             this.url = url
@@ -298,6 +331,10 @@ class BrowserControllerTest {
 
         override fun goBack() {
             goBackCount += 1
+        }
+
+        override fun goForward() {
+            goForwardCount += 1
         }
 
         override fun restoreState(serializedState: String): Boolean {
@@ -319,6 +356,12 @@ class BrowserControllerTest {
 
         fun publishState(value: String) {
             serializedState = value
+            onStateChanged(this)
+        }
+
+        fun setNavigationCapabilities(canGoBack: Boolean, canGoForward: Boolean) {
+            this.canGoBack = canGoBack
+            this.canGoForward = canGoForward
             onStateChanged(this)
         }
     }
