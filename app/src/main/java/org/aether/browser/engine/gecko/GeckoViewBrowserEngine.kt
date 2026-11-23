@@ -11,8 +11,8 @@ import org.mozilla.geckoview.GeckoView
 /**
  * GeckoView implementation of Aether's engine contract.
  *
- * GeckoView remains isolated in this adapter so the browser UI and tab model
- * do not need to depend on Gecko-specific types.
+ * The runtime is process-scoped; individual GeckoSessions are tab-scoped.
+ * No GeckoView object is retained by the runtime owner.
  */
 class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     companion object {
@@ -33,12 +33,12 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     override fun createView(context: Context): View = GeckoView(context)
 
     override fun createSession(
-        onStateChanged: (BrowserSession) -> Unit
+        onStateChanged: (BrowserSession) -> Unit,
+        serializedState: String?
     ): BrowserSession {
         val nativeSession = GeckoSession()
         val browserSession = GeckoBrowserSession(nativeSession, onStateChanged)
 
-        // Workaround retained from Mozilla's GeckoView quick-start guidance.
         nativeSession.setContentDelegate(object : GeckoSession.ContentDelegate {
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 browserSession.updateTitle(title)
@@ -68,9 +68,19 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 browserSession.updateLoading(false)
             }
+
+            override fun onSessionStateChange(
+                session: GeckoSession,
+                sessionState: GeckoSession.SessionState
+            ) {
+                browserSession.updateSerializedState(sessionState.toString())
+            }
         })
 
         nativeSession.open(runtime)
+        if (!serializedState.isNullOrBlank()) {
+            browserSession.restoreState(serializedState)
+        }
         nativeSession.setActive(false)
         return browserSession
     }
@@ -118,6 +128,9 @@ private class GeckoBrowserSession(
     override var canGoBack: Boolean = false
         private set
 
+    override var serializedState: String? = null
+        private set
+
     override fun load(url: String) {
         if (nativeSession.isOpen) {
             nativeSession.loadUri(url)
@@ -130,10 +143,26 @@ private class GeckoBrowserSession(
         }
     }
 
+    override fun restoreState(serializedState: String): Boolean {
+        val restored = runCatching {
+            GeckoSession.SessionState.fromString(serializedState)
+        }.getOrNull() ?: return false
+
+        this.serializedState = serializedState
+        nativeSession.restoreState(restored)
+        return true
+    }
+
+    override fun flushState() {
+        if (nativeSession.isOpen) {
+            nativeSession.flushSessionState()
+        }
+    }
+
     override fun setVisible(visible: Boolean) {
         if (nativeSession.isOpen) {
-            nativeSession.setFocused(visible)
             nativeSession.setActive(visible)
+            nativeSession.setFocused(visible)
         }
     }
 
@@ -160,6 +189,11 @@ private class GeckoBrowserSession(
 
     fun updateCanGoBack(value: Boolean) {
         canGoBack = value
+        onStateChanged(this)
+    }
+
+    fun updateSerializedState(value: String?) {
+        serializedState = value
         onStateChanged(this)
     }
 }
