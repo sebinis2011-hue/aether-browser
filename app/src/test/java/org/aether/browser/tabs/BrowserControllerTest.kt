@@ -120,14 +120,24 @@ class BrowserControllerTest {
         val fixture = Fixture()
         fixture.controller.initialize()
 
+        val session = fixture.host.sessions.single()
+        assertEquals(listOf("about:blank"), session.loadedUrls)
+
         assertNull(fixture.controller.navigate("javascript:alert(1)"))
-        assertTrue(fixture.host.sessions.single().loadedUrls.isEmpty())
+        assertEquals(
+            "Unsafe schemes must not trigger an additional navigation.",
+            listOf("about:blank"),
+            session.loadedUrls
+        )
 
         assertEquals(
             "https://example.org/",
             fixture.controller.navigate("example.org")
         )
-        assertEquals(listOf("https://example.org/"), fixture.host.sessions.single().loadedUrls)
+        assertEquals(
+            listOf("about:blank", "https://example.org/"),
+            session.loadedUrls
+        )
     }
 
     @Test
