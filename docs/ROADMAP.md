@@ -48,7 +48,9 @@ This roadmap is provisional. A milestone is complete only when its acceptance cr
 
 ## M4 — Performance and extension/content-blocking validation
 - [ ] Measure startup time, memory use, and tab-switch latency on a physical ARM64 device.
-- [ ] Measure memory growth with multiple background tabs and define a tab-discard policy if needed.
+- [x] Add lazy GeckoSession creation so restoring many tabs does not open every native session at startup.
+- [x] Add a bounded LRU cache for inactive native sessions; preserve state before suspending old sessions.
+- [ ] Measure memory growth and tab-switch latency with multiple background tabs on a physical ARM64 device; tune the cache limit from measurements.
 - [ ] Run a uBlock Origin compatibility spike against the selected GeckoView release.
 - [ ] Record supported WebExtension APIs, limitations, and reproducible test cases.
 - [ ] Validate extension provenance, integrity, update process, permissions, and license.
