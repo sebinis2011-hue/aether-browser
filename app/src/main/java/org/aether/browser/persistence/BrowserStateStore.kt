@@ -30,14 +30,14 @@ data class SavedBrowserState(
  * plaintext. The store is local-only and is excluded from Android backup by
  * the application manifest.
  */
-class BrowserStateStore(context: Context) {
+class BrowserStateStore(context: Context) : BrowserStateRepository {
     private val preferences = context.applicationContext.getSharedPreferences(
         PREFERENCES_NAME,
         Context.MODE_PRIVATE
     )
 
     @Synchronized
-    fun load(): SavedBrowserState {
+    override fun load(): SavedBrowserState {
         val ids = preferences.getString(KEY_TAB_IDS, "")
             .orEmpty()
             .split(',')
@@ -61,7 +61,7 @@ class BrowserStateStore(context: Context) {
     }
 
     @Synchronized
-    fun saveTabIndex(tabs: List<SavedTabState>, activeTabId: Long?) {
+    override fun saveTabIndex(tabs: List<SavedTabState>, activeTabId: Long?) {
         val ids = tabs.map { it.id }.distinct()
         val validKeys = ids.map(::sessionKey).toSet()
         val editor = preferences.edit()
@@ -76,19 +76,19 @@ class BrowserStateStore(context: Context) {
     }
 
     @Synchronized
-    fun saveSessionState(tabId: Long, serializedState: String) {
+    override fun saveSessionState(tabId: Long, serializedState: String) {
         if (serializedState.length > MAX_STATE_CHARS) return
         val encrypted = encrypt(serializedState, tabId) ?: return
         preferences.edit().putString(sessionKey(tabId), encrypted).apply()
     }
 
     @Synchronized
-    fun removeSessionState(tabId: Long) {
+    override fun removeSessionState(tabId: Long) {
         preferences.edit().remove(sessionKey(tabId)).apply()
     }
 
     @Synchronized
-    fun removeTab(tabId: Long) {
+    override fun removeTab(tabId: Long) {
         val ids = preferences.getString(KEY_TAB_IDS, "")
             .orEmpty()
             .split(',')
