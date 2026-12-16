@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var tabList: LinearLayout
     private lateinit var statusText: TextView
     private var lastTabRenderSignature: String? = null
+    private var browserUiRefreshPending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity() {
         controller = BrowserController(
             sessionHost = createSessionHost(),
             stateStore = browserStateStore,
-            onChanged = ::refreshBrowserUi
+            onChanged = ::scheduleBrowserUiRefresh
         )
         registerBackNavigation()
         controller.initialize()
@@ -286,6 +287,10 @@ class MainActivity : ComponentActivity() {
             text = "Listo"
             isAllCaps = false
             contentDescription = "Cerrar el organizador de pestañas"
+            background = roundedBackground(0xFFEAF0F7.toInt(), 14)
+            setTextColor(0xFF26364A.toInt())
+            minWidth = 0
+            minHeight = 0
             setOnClickListener { hideTabOverview() }
         }
 
@@ -317,6 +322,10 @@ class MainActivity : ComponentActivity() {
         val addTabButton = Button(this).apply {
             text = "+ Nueva pestaña"
             isAllCaps = false
+            background = roundedBackground(0xFF315F91.toInt(), 14)
+            setTextColor(0xFFFFFFFF.toInt())
+            minWidth = 0
+            minHeight = 0
             setOnClickListener {
                 controller.createTab()
                 hideTabOverview()
@@ -354,6 +363,16 @@ class MainActivity : ComponentActivity() {
     private fun hideTabOverview() {
         if (::tabOverview.isInitialized) {
             tabOverview.visibility = View.GONE
+        }
+    }
+
+    /** Coalesce bursts of GeckoView callbacks into one UI update per frame. */
+    private fun scheduleBrowserUiRefresh() {
+        if (browserUiRefreshPending || isDestroyed) return
+        browserUiRefreshPending = true
+        window.decorView.postOnAnimation {
+            browserUiRefreshPending = false
+            if (!isDestroyed && ::controller.isInitialized) refreshBrowserUi()
         }
     }
 
