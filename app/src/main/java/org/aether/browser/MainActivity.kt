@@ -1,6 +1,7 @@
 package org.aether.browser
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -36,6 +37,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var tabOverviewCount: TextView
     private lateinit var tabList: LinearLayout
     private lateinit var statusText: TextView
+    private var lastTabRenderSignature: String? = null
+    private var browserUiRefreshPending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +51,7 @@ class MainActivity : ComponentActivity() {
         controller = BrowserController(
             sessionHost = createSessionHost(),
             stateStore = browserStateStore,
-            onChanged = ::refreshBrowserUi
+            onChanged = ::scheduleBrowserUiRefresh
         )
         registerBackNavigation()
         controller.initialize()
@@ -83,13 +86,15 @@ class MainActivity : ComponentActivity() {
     private fun buildBrowserUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFFF7F8FA.toInt())
+            setBackgroundColor(0xFFF2F4F8.toInt())
         }
 
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setBackgroundColor(0xFFFFFFFF.toInt())
+            elevation = dp(2).toFloat()
         }
 
         backButton = Button(this).apply {
@@ -99,6 +104,10 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Retroceder una página"
             setOnClickListener { controller.goBack() }
             layoutParams = LinearLayout.LayoutParams(dp(40), dp(48))
+            background = roundedBackground(0xFFEAF0F7.toInt(), 14)
+            setTextColor(0xFF26364A.toInt())
+            minWidth = 0
+            minHeight = 0
         }
 
         forwardButton = Button(this).apply {
@@ -108,6 +117,10 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Avanzar una página"
             setOnClickListener { controller.goForward() }
             layoutParams = LinearLayout.LayoutParams(dp(40), dp(48))
+            background = roundedBackground(0xFFEAF0F7.toInt(), 14)
+            setTextColor(0xFF26364A.toInt())
+            minWidth = 0
+            minHeight = 0
         }
 
         addressBar = EditText(this).apply {
@@ -116,7 +129,15 @@ class MainActivity : ComponentActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             textSize = 15f
-            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = dp(6)
+                marginEnd = dp(6)
+            }
+            background = roundedBackground(0xFFF7F9FC.toInt(), 16, 0xFFDCE4EE.toInt())
+            setPadding(dp(14), 0, dp(14), 0)
+            setTextColor(0xFF1D2938.toInt())
+            setHintTextColor(0xFF7A8797.toInt())
+            minHeight = dp(48)
             setOnEditorActionListener { _, actionId, _ ->
                 if (
                     actionId == EditorInfo.IME_ACTION_GO ||
@@ -136,6 +157,10 @@ class MainActivity : ComponentActivity() {
             isAllCaps = false
             setOnClickListener { navigate(addressBar.text.toString()) }
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            background = roundedBackground(0xFF315F91.toInt(), 14)
+            setTextColor(0xFFFFFFFF.toInt())
+            minWidth = 0
+            minHeight = 0
         }
 
         toolbar.addView(backButton)
@@ -146,7 +171,7 @@ class MainActivity : ComponentActivity() {
         val tabsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), 0, dp(8), 0)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
         }
 
         tabsCountButton = Button(this).apply {
@@ -156,6 +181,10 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Mostrar todas las pestañas abiertas"
             setOnClickListener { showTabOverview() }
             layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+            background = roundedBackground(0xFFFFFFFF.toInt(), 14, 0xFFE0E6EE.toInt())
+            setTextColor(0xFF26364A.toInt())
+            minWidth = 0
+            minHeight = 0
         }
 
         val newTabButton = Button(this).apply {
@@ -168,6 +197,10 @@ class MainActivity : ComponentActivity() {
                 hideTabOverview()
             }
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(44))
+            background = roundedBackground(0xFFDCEAF8.toInt(), 14)
+            setTextColor(0xFF244F7A.toInt())
+            minWidth = 0
+            minHeight = 0
         }
 
         tabsRow.addView(tabsCountButton)
@@ -193,7 +226,9 @@ class MainActivity : ComponentActivity() {
             text = "Aether"
             textSize = 11f
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setTextColor(0xFF526174.toInt())
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            background = roundedBackground(0xFFE9EEF5.toInt(), 12)
         }
 
         root.addView(toolbar)
@@ -214,7 +249,7 @@ class MainActivity : ComponentActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            setBackgroundColor(0xFFF4F6F8.toInt())
+            background = roundedBackground(0xFFF9FAFC.toInt(), 22)
             visibility = View.GONE
             isClickable = true
             elevation = dp(8).toFloat()
@@ -252,6 +287,10 @@ class MainActivity : ComponentActivity() {
             text = "Listo"
             isAllCaps = false
             contentDescription = "Cerrar el organizador de pestañas"
+            background = roundedBackground(0xFFEAF0F7.toInt(), 14)
+            setTextColor(0xFF26364A.toInt())
+            minWidth = 0
+            minHeight = 0
             setOnClickListener { hideTabOverview() }
         }
 
@@ -283,6 +322,10 @@ class MainActivity : ComponentActivity() {
         val addTabButton = Button(this).apply {
             text = "+ Nueva pestaña"
             isAllCaps = false
+            background = roundedBackground(0xFF315F91.toInt(), 14)
+            setTextColor(0xFFFFFFFF.toInt())
+            minWidth = 0
+            minHeight = 0
             setOnClickListener {
                 controller.createTab()
                 hideTabOverview()
@@ -312,6 +355,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showTabOverview() {
+        lastTabRenderSignature = null
         renderTabs()
         tabOverview.visibility = View.VISIBLE
     }
@@ -319,6 +363,16 @@ class MainActivity : ComponentActivity() {
     private fun hideTabOverview() {
         if (::tabOverview.isInitialized) {
             tabOverview.visibility = View.GONE
+        }
+    }
+
+    /** Coalesce bursts of GeckoView callbacks into one UI update per frame. */
+    private fun scheduleBrowserUiRefresh() {
+        if (browserUiRefreshPending || isDestroyed) return
+        browserUiRefreshPending = true
+        window.decorView.postOnAnimation {
+            browserUiRefreshPending = false
+            if (!isDestroyed && ::controller.isInitialized) refreshBrowserUi()
         }
     }
 
@@ -342,6 +396,16 @@ class MainActivity : ComponentActivity() {
     private fun renderTabs() {
         val tabs = controller.tabs
         updateTabCountUi()
+        val signature = buildString {
+            append(controller.activeTabId)
+            tabs.forEach { tab ->
+                append('|').append(tab.id)
+                    .append(':').append(tab.session.title)
+                    .append(':').append(tab.session.url)
+            }
+        }
+        if (signature == lastTabRenderSignature) return
+        lastTabRenderSignature = signature
         tabList.removeAllViews()
 
         tabs.forEachIndexed { index, tab ->
@@ -350,8 +414,10 @@ class MainActivity : ComponentActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(10), dp(8), dp(10))
-                setBackgroundColor(
-                    if (isActive) 0xFFE2ECF8.toInt() else 0xFFFFFFFF.toInt()
+                background = roundedBackground(
+                    if (isActive) 0xFFE4EEF9.toInt() else 0xFFFFFFFF.toInt(),
+                    16,
+                    if (isActive) 0xFF9AB8D8.toInt() else 0xFFE4E9F0.toInt()
                 )
                 contentDescription = "Pestaña ${index + 1}: ${tabLabel(tab)}"
             }
@@ -389,6 +455,10 @@ class MainActivity : ComponentActivity() {
                 contentDescription = "Cerrar pestaña ${index + 1}"
                 setOnClickListener { controller.closeTab(tab.id) }
                 layoutParams = LinearLayout.LayoutParams(dp(44), dp(48))
+                background = roundedBackground(0xFFF0F3F7.toInt(), 12)
+                setTextColor(0xFF526174.toInt())
+                minWidth = 0
+                minHeight = 0
             }
 
             card.addView(details)
@@ -484,6 +554,17 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         if (::controller.isInitialized) controller.destroy()
         super.onDestroy()
+    }
+
+    private fun roundedBackground(
+        fillColor: Int,
+        radiusDp: Int,
+        strokeColor: Int? = null
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(fillColor)
+        strokeColor?.let { setStroke(dp(1), it) }
     }
 
     private fun dp(value: Int): Int =

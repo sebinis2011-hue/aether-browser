@@ -2,9 +2,9 @@ name: Android quality checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "perf/**"]
   push:
-    branches: [main, "bootstrap/**", "hardening/**", "refactor/**", "perf/**"]
+    branches: [main, "bootstrap/**", "hardening/**", "refactor/**", "perf/**", "ui/**"]
   workflow_dispatch:
 
 permissions:

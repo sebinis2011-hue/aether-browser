@@ -7,6 +7,7 @@
 ## Goals
 
 - Android-first browser with a user-controlled interface.
+- Combine Zen Browser-inspired comfort and productivity with Firefox-inspired privacy, openness, and user control, while keeping a distinct Aether identity.
 - GeckoView as the only engine in the MVP, isolated behind an internal engine contract.
 - No app telemetry, analytics, advertising SDKs, or behavioral tracking by default.
 - Local-first browsing data and explicit site-permission handling.
@@ -14,7 +15,7 @@
 
 ## Current status
 
-See [the roadmap](docs/ROADMAP.md) and [the foundation review](docs/FOUNDATION_REVIEW.md) for acceptance criteria and prioritized engineering work.
+See the [Aether experience charter](docs/AETHER_EXPERIENCE.md), [roadmap](docs/ROADMAP.md), and [foundation review](docs/FOUNDATION_REVIEW.md) for product direction and engineering acceptance criteria.
 
 | Area | Status |
 |---|---|
@@ -32,6 +33,7 @@ See [the roadmap](docs/ROADMAP.md) and [the foundation review](docs/FOUNDATION_R
 
 ## Documentation
 
+- [Aether experience charter](docs/AETHER_EXPERIENCE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Android MVP](docs/ANDROID_MVP.md)
 - [Privacy model](docs/PRIVACY_MODEL.md)
